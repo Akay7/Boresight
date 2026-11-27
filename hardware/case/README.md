@@ -21,6 +21,7 @@ at the end lists what only a printed gun can confirm.
     uv run boresight-case build my-gun.toml --out dist    # one configuration
     uv run boresight-case build --all --out dist          # every shipped one
     uv run boresight-case coupon --out dist               # the fit coupon first
+    uv run boresight-case build-small --out dist          # the small gun
     uv run pytest -q                                      # the checks
 
 ## Modules
@@ -396,6 +397,64 @@ With Python and uv:
     uv run boresight-case build --all --out dist
     uv run boresight-case coupon --out dist
 
+## The small gun
+
+A second, much simpler gun for a child's hand, separate from the modular
+one: the ESP32-CAM in the nose, a Cherry MX switch with any 1u keycap as
+the trigger, two spare buttons on the left side under the thumb, and a
+USB cable for power out of the bottom of the grip. No battery, hub,
+power switch, plug or screw. It is two halves glued together, in the
+Drifter look: a wild west revolver with a fluted cylinder, a claw hammer
+and alien veins, every point rounded to 4 mm or more. It is 127 mm long,
+104 mm tall and 33 mm thick, with a 46 mm reach to the trigger (60 to
+70 mm on the modular gun).
+
+    uv run boresight-case build-small --out dist
+    uv run boresight-case build-small my-printer.toml --out dist   # only [printer] is read
+
+This writes `dist/small-esp32-cam/`: `parts/small-left.stl` and
+`parts/small-right.stl` (3MF beside each), `bom.md` and `bom.csv` with the
+wiring table, and `exploded.svg`. `build --all` writes it too, so it is in
+the CI artifact.
+
+**Print** both halves as exported: each lies on its flat outer side with
+the seam face up, so every pocket and groove opens upward and nothing
+needs support. PETG is better than PLA: the board is sealed in and runs
+warm. For the Drifter look, start in a wood-fill filament and change to
+glow-in-the-dark at 0.8 mm; the lines, eyes and chamfered edges then glow.
+
+**Wire** before you close it. Every wire is soldered, with no plugs:
+
+- the trigger switch between IO13 and GND, which is the firmware's
+  trigger pin;
+- the spare buttons between IO14 and GND and between IO15 and GND;
+- the cable's red core to 5V and its black core to GND, its other cores
+  cut back.
+
+The wiring table in `bom.md` gives each wire's cut length. Each wire lies
+in its own groove in the left half, and the right half closes it into a
+tube. The cable runs a zigzag up the grip that keeps a pull from reaching
+the board.
+
+**Assemble** in this order:
+
+1. Flash the ESP32-CAM through its header first: once the gun is closed,
+   only over-the-air updates reach it.
+2. Solder the wires, lay everything into the left half, and close the
+   halves dry on their three pegs.
+3. Plug the cable in and check the stream, the trigger, and that holding
+   the trigger while you plug in opens setup mode.
+4. Only then glue the seam faces, close the halves and tape or clamp them
+   until the glue cures. Tape round the grip gives small hands a better
+   hold. Once glued the gun is sealed, and a fault means a new pair of
+   halves.
+
+The spare buttons do nothing yet: they wait for a firmware change that
+gives them actions. Today's firmware also refuses IO15 as a button pin.
+IO15 is a boot strap, but a button to GND is harmless at power-on: pressed,
+it only silences the boot log. A child should play with an adult nearby,
+on a cable no longer than it needs to be.
+
 ## What only a printed gun can confirm
 
 Everything above is checked by computer; none of it has been printed.
@@ -556,3 +615,18 @@ disagrees. Each item names the scenario of the specification it confirms.
   two-colour gun*)
 - [ ] After a restyle the aim point is unchanged (*Restyling keeps the
   zero*)
+
+**The small gun**
+
+- [ ] Both halves print as exported with supports off, in PETG (*Slicing
+  with supports off*)
+- [ ] Closed dry: the stream shows, the trigger fires, and setup opens
+  with the trigger held at power-on (*Setup mode still opens*)
+- [ ] Closed dry, nothing rattles, and the keycap and both buttons press
+  freely (*Nothing rattles*, *Full travel*)
+- [ ] Glued, after 30 minutes of streaming, the shell is no more than
+  15 °C above the room: ____ °C
+- [ ] Glued, a 30 N pull on the cable below the grip leaves the board
+  powered and the cable unmoved (*A pull on the cable*)
+- [ ] Ten minutes of streaming on the chosen cable without a brownout
+  reset: cable ____

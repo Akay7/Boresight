@@ -1,0 +1,379 @@
+"""The small gun's checks, run on its meshes: each returns a list of
+Problems, empty when the gun passes, and names what to change."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+
+import manifold3d as m3
+import numpy as np
+
+from boresight_case import checks as C
+from boresight_case.checks import Problem
+from boresight_case.geom import box, cylinder
+from boresight_case.mesh import intersection_volume, to_manifold
+from boresight_case.optics import view_frustum
+from boresight_case.small import body, paths
+from boresight_case.small import layout as L
+from boresight_case.small.assembly import LEFT, RIGHT, SmallGun
+from boresight_case.vendor import ESP32_ANTENNA, MX_TRAVEL
+
+HALVES = (LEFT, RIGHT)
+# Parts each wire is soldered to: it may touch them.
+WIRE_ENDS = {
+    "trigger": ("trigger switch", "ESP32-CAM"),
+    "button A": ("button A", "ESP32-CAM"),
+    "button B": ("button B", "ESP32-CAM"),
+    "GND 1": ("button A", "ESP32-CAM"),
+    "GND 2": ("button A", "button B"),
+    "GND 3": ("button B", "trigger switch"),
+    "cable 5V": ("cable", "ESP32-CAM"),
+    "cable GND": ("cable", "ESP32-CAM"),
+}
+ENCLOSED = ("ESP32-CAM", "trigger switch", "button A", "button B", "cable")
+MOVES = [
+    (s * 1.0 * (i == 0), s * 1.0 * (i == 1), s * 1.0 * (i == 2))
+    for i in range(3)
+    for s in (1, -1)
+]
+
+
+def meshes(gun: SmallGun) -> dict[str, m3.Manifold]:
+    """Every part as a mesh: halves and bought parts by name, wires as
+    "wire <name>"."""
+    out = {n: to_manifold(p.shape) for n, p in gun.printed.items()}
+    out.update({b.label: to_manifold(b.shape) for b in gun.bought})
+    out.update({n: to_manifold(s) for n, s in gun.extras.items()})
+    return out
+
+
+def _closed(m: Mapping[str, m3.Manifold]) -> m3.Manifold:
+    return m[LEFT] + m[RIGHT]
+
+
+# -- printing --------------------------------------------------------------------------
+
+
+def printing(gun: SmallGun) -> list[Problem]:
+    out = []
+    for name in HALVES:
+        oriented = to_manifold(gun.printed[name].oriented())
+        out += C.bed_fit(name, oriented, gun.printer.volume)
+        out += C.overhangs(name, oriented)
+    return out
+
+
+def interference(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    parts = {n: mm for n, mm in m.items() if not n.startswith("wire ")}
+    return C.interference(parts, gun.press_fits)
+
+
+# -- what holds what -------------------------------------------------------------------
+
+
+def rattle(
+    gun: SmallGun, m: Mapping[str, m3.Manifold], by: float = 1.0
+) -> list[Problem]:
+    """Each enclosed part, moved `by` along each axis, runs into a half."""
+    closed = _closed(m)
+    out = []
+    for name in ENCLOSED:
+        part = m[name]
+        rest = intersection_volume(part, closed)
+        for d in MOVES:
+            moved = part.translate([by * d[0], by * d[1], by * d[2]])
+            if intersection_volume(moved, closed) < rest + 0.5:
+                out.append(
+                    Problem("rattle", (name,), f"moves {by:g} mm along {d} freely")
+                )
+    return out
+
+
+def seam(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """The halves have the same outline, so their seam faces meet all
+    round, and the pegs enter their holes with the clearance all round."""
+    out = []
+    left, right = (m[n].rotate([-90, 0, 0]).project() for n in HALVES)
+    step = (left - right).area() + (right - left).area()
+    outline = sorted(left.to_polygons(), key=lambda p: -abs(_area(p)))[0]
+    if step / _perimeter(outline) > gun.printer.clearance:
+        out.append(Problem("seam", HALVES, f"the outlines differ by {step:.1f} mm^2"))
+    c = gun.printer.clearance
+    for x, z in L.PEGS:
+        peg = to_manifold(cylinder((x, 0.0, z), (0, 1, 0), L.PEG_D / 2, L.PEG_H))
+        if intersection_volume(peg, m[LEFT]) > 0.01:
+            out.append(
+                Problem(
+                    "seam", (LEFT,), f"the peg at ({x}, {z}) does not enter its hole"
+                )
+            )
+        gap = peg.min_gap(m[LEFT], c + 0.5)
+        if not c - 0.05 <= gap <= c + 0.05:
+            out.append(
+                Problem(
+                    "seam", (LEFT,), f"the peg at ({x}, {z}) has {gap:.2f} mm round it"
+                )
+            )
+    return out
+
+
+def trigger_bears(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """Pressed home, the switch's housing bears on the lip in both halves:
+    its flange rests on both."""
+    flange = to_manifold(
+        box(L.PLATE_X, L.PLATE_X + 0.3, -7.8, 7.8, L.KEY_Z - 7.8, L.KEY_Z + 7.8)
+    )
+    out = []
+    for name in HALVES:
+        pushed = flange.translate([-0.05, 0, 0])
+        if intersection_volume(pushed, m[name]) < 0.1:
+            out.append(
+                Problem(
+                    "trigger",
+                    ("trigger switch", name),
+                    "the housing does not bear on the lip",
+                )
+            )
+    return out
+
+
+# -- what moves ------------------------------------------------------------------------
+
+
+def travel(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """The keycap's full travel, and each button's, clears both halves."""
+    closed = _closed(m)
+    out = []
+    cap = m["keycap"]
+    sweep = cap
+    for k in range(1, 9):
+        sweep = sweep + cap.translate([-MX_TRAVEL * k / 8, 0, 0])
+    if intersection_volume(sweep, closed) > C.INTERFERENCE_TOLERANCE:
+        out.append(
+            Problem("travel", ("keycap",), "the keycap's travel runs into the body")
+        )
+    for name, (x, z) in L.BUTTONS.items():
+        stem = to_manifold(
+            cylinder(
+                (x, L.BUTTON_FRONT_Y - 0.3, z),
+                (0, 1, 0),
+                1.75,
+                L.HALF_W + L.BUTTON_PROUD_BY - L.BUTTON_FRONT_Y,
+            )
+        )
+        if intersection_volume(stem, closed) > 0.05:
+            out.append(
+                Problem(
+                    "travel",
+                    (f"button {name}",),
+                    "its stem's travel runs into the body",
+                )
+            )
+    return out
+
+
+def buttons(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """Each button stands proud of the left side by the spec's amount, and
+    sits within the thumb's reach."""
+    out = []
+    back = grip_back_at(m, L.GRIP_TOP_Z - 0.5)
+    lo, hi = L.BUTTON_PROUD
+    for name, (x, z) in L.BUTTONS.items():
+        proud = m[f"button {name}"].bounding_box()[4] - L.HALF_W
+        if not lo <= proud <= hi:
+            out.append(
+                Problem("button", (f"button {name}",), f"stands {proud:.2f} mm proud")
+            )
+        fwd, up = x - back, z - L.GRIP_TOP_Z
+        if not (
+            L.BUTTON_FORWARD[0] <= fwd <= L.BUTTON_FORWARD[1]
+            and L.BUTTON_ABOVE[0] <= up <= L.BUTTON_ABOVE[1]
+        ):
+            out.append(
+                Problem(
+                    "button",
+                    (f"button {name}",),
+                    f"{fwd:.1f} mm forward, {up:.1f} mm up",
+                )
+            )
+    return out
+
+
+# -- the camera and the antenna --------------------------------------------------------
+
+
+def view(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    cone = to_manifold(view_frustum("ov2640", (L.LENS_FRONT_X, 0, L.LENS_Z), 60.0))
+    return C.overlapping(cone, {n: m[n] for n in HALVES}, "view", "ov2640", 0.05)
+
+
+def antenna_solid() -> m3.Manifold:
+    x0, x1, y0, y1, z0, z1 = ESP32_ANTENNA
+    return to_manifold(body.board_location() * box(x0, x1, y0, y1, z0, z1))
+
+
+def antenna(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """No switch, button, wire or the cable within the clearance of the
+    ESP32-CAM's antenna."""
+    zone = antenna_solid()
+    near = {n: mm for n, mm in m.items() if n.startswith("wire ")}
+    near.update({n: m[n] for n in ("trigger switch", "button A", "button B", "cable")})
+    return C.too_close("antenna", zone, near, L.ANTENNA_CLEAR, "antenna")
+
+
+# -- the wires -------------------------------------------------------------------------
+
+
+def wires_inside(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """Each wire lies inside its tube: it touches neither half, nor any
+    part but the ones it is soldered to."""
+    out = []
+    for w in gun.wires:
+        wm = m[f"wire {w.name}"]
+        for name, mm in m.items():
+            if name.startswith("wire ") or name in WIRE_ENDS[w.name]:
+                continue
+            v = intersection_volume(wm, mm)
+            if v > 0.5:
+                out.append(
+                    Problem("wire", (w.name, name), f"runs into it by {v:.2f} mm^3")
+                )
+    return out
+
+
+def wiring(gun: SmallGun) -> list[Problem]:
+    """Only the spec's pins, each at the board's camera end, away from the
+    antenna."""
+    out = []
+    allowed = {"IO13", "IO14", "IO15", "5V", "GND"}
+    for w in gun.wires:
+        if w.pin and w.pin not in allowed:
+            out.append(Problem("wiring", (w.name,), f"is on {w.pin}"))
+    for name, (row, pin) in L.PINS.items():
+        from boresight_case.small.assembly import pin_point
+
+        if pin_point(row, pin)[2] < L.BOARD_CZ:
+            out.append(Problem("wiring", (name,), "lands at the antenna end"))
+    return out
+
+
+def bends(gun: SmallGun) -> list[Problem]:
+    """Every route and the cable bend no tighter than MIN_BEND: their
+    corners take arcs of that radius."""
+    out = []
+    for name, route in [*L.ROUTES.items(), ("cable", {"path": L.CABLE_PATH})]:
+        try:
+            paths.segments(route["path"], L.MIN_BEND)
+        except ValueError as e:
+            out.append(Problem("bend", (name,), str(e)))
+    return out
+
+
+def cable_path(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """The cable enters through the grip's bottom face and turns at least
+    180 degrees before the board."""
+    out = []
+    start, entry = L.CABLE_PATH[0], L.CABLE_PATH[1]
+    bottom = m[LEFT].bounding_box()[2]
+    if not (start[1] < bottom - 1.0 and entry[1] > bottom):
+        out.append(
+            Problem("cable", ("cable",), "does not enter through the grip's bottom")
+        )
+    turn = paths.total_turn(L.CABLE_PATH)
+    if turn < 180.0:
+        out.append(Problem("cable", ("cable",), f"turns only {turn:.0f} degrees"))
+    return out
+
+
+# -- the hand --------------------------------------------------------------------------
+
+
+def _area(poly) -> float:
+    p = np.asarray(poly)
+    return 0.5 * float(
+        np.dot(p[:, 0], np.roll(p[:, 1], 1)) - np.dot(p[:, 1], np.roll(p[:, 0], 1))
+    )
+
+
+def _perimeter(poly) -> float:
+    p = np.asarray(poly)
+    return float(np.linalg.norm(p - np.roll(p, 1, axis=0), axis=1).sum())
+
+
+def _section(m: Mapping[str, m3.Manifold], z: float) -> list:
+    """The closed gun's outline at height z, largest first."""
+    polys = _closed(m).slice(z).to_polygons()
+    return sorted(polys, key=lambda p: -abs(_area(p)))
+
+
+def grip_back_at(m: Mapping[str, m3.Manifold], z: float) -> float:
+    return float(min(np.asarray(p)[:, 0].min() for p in _section(m, z)))
+
+
+def hand(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> dict[str, float]:
+    """The sizes the spec limits, measured on the model."""
+    closed = _closed(m)
+    lo, hi = (
+        np.asarray(closed.bounding_box()[:3]),
+        np.asarray(closed.bounding_box()[3:]),
+    )
+    face = m["keycap"].bounding_box()[3]
+    return {
+        "reach": face - grip_back_at(m, L.KEY_Z),
+        "grip length": L.GRIP_TOP_Z - lo[2],
+        "girth": girth(m),
+        "length": hi[0] - lo[0],
+        "height": hi[2] - lo[2],
+        "width": hi[1] - lo[1],
+    }
+
+
+def girth(m: Mapping[str, m3.Manifold]) -> float:
+    """Round the grip, square to its lean, halfway along its straight run."""
+    z = (L.GRIP_FRONT_RUN[0] + L.GRIP_FRONT_RUN[1]) / 2
+    x = L.grip_mid_x(z)
+    a = L.GRIP_LEAN
+    # Turn the gun so the grip's axis is vertical, then slice through x, z.
+    upright = _closed(m).rotate([0, -math.degrees(a), 0])
+    height = x * math.sin(a) + z * math.cos(a)
+    polys = sorted(upright.slice(height).to_polygons(), key=lambda p: -abs(_area(p)))
+    return _perimeter(polys[0])
+
+
+def hand_limits(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    s = hand(gun, m)
+    out = []
+    limits = {
+        "reach": L.REACH,
+        "grip length": L.GRIP_LENGTH,
+        "girth": (0.0, L.GIRTH_MAX),
+        "length": (0.0, L.ENVELOPE[0]),
+        "height": (0.0, L.ENVELOPE[1]),
+        "width": (0.0, L.ENVELOPE[2]),
+    }
+    for k, (lo, hi) in limits.items():
+        if not lo <= s[k] <= hi:
+            out.append(Problem("hand", (k,), f"{s[k]:.1f} mm, not {lo:g} to {hi:g}"))
+    return out
+
+
+def fasteners(gun: SmallGun) -> list[Problem]:
+    banned = ("m3", "m2.5", "nut", "washer", "bolt", "screw")
+    return [
+        Problem("fastener", (b.label,), "the small gun has no fasteners")
+        for b in gun.bought
+        if any(b.key.startswith(k) or k in b.key for k in banned)
+    ]
+
+
+def everything(
+    gun: SmallGun, m: Mapping[str, m3.Manifold] | None = None
+) -> list[Problem]:
+    """Every check, as `build-small` runs them."""
+    m = m if m is not None else meshes(gun)
+    out = printing(gun) + interference(gun, m) + rattle(gun, m) + seam(gun, m)
+    out += trigger_bears(gun, m) + travel(gun, m) + buttons(gun, m) + view(gun, m)
+    out += antenna(gun, m) + wires_inside(gun, m) + wiring(gun) + bends(gun)
+    out += cable_path(gun, m) + hand_limits(gun, m) + fasteners(gun)
+    return out

@@ -418,6 +418,35 @@ def _mx() -> Part:
     return union([housing, stem, below, pins])
 
 
+# A 1u keycap of the common Cherry profile: its skirt 18 mm square, its top
+# narrower, and its stem socket on the switch's stem.
+KEYCAP = (18.0, 13.0, 8.0)  # base square, top square, height
+
+
+def _keycap() -> Part:
+    """1u keycap: its skirt's bottom on x=0, its top face at x=KEYCAP[2],
+    centred on y=0, z=0 (the stem's axis)."""
+    from build123d import Plane, Rectangle, loft
+
+    base, top, h = KEYCAP
+    return loft(
+        [
+            Plane.YZ * Rectangle(base, base),
+            Plane.YZ.offset(h) * Rectangle(top, top),
+        ]
+    )
+
+
+# A USB cable cut for its power cores: the jacket, and a short piece of it
+# as its envelope (the gun lays the rest along its own path).
+USB_CABLE_D = 4.0
+
+
+def _usb_cable() -> Part:
+    """A 20 mm piece of the cable along +x from x=0, on its axis."""
+    return cylinder((0, 0, 0), X, USB_CABLE_D / 2, 20.0)
+
+
 MICRO = (20.0, 6.4, 10.2)  # length, thickness, height
 MICRO_HOLE_PITCH = 9.5
 MICRO_HOLE_D = 2.3
@@ -928,6 +957,21 @@ VENDOR: dict[str, VendorPart] = {
             _tact(13.0),
         ),
         VendorPart(
+            "keycap-1u",
+            "1u keycap for an MX stem, Cherry, OEM or DSA profile, any colour",
+            "listing: typical 1u Cherry-profile keycap, 18 x 18 mm, 8 mm tall",
+            _keycap,
+            functional=True,
+        ),
+        VendorPart(
+            "usb-cable",
+            "USB-A cable to cut for its 5 V and GND cores: at most 4 mm across, "
+            "24 AWG or heavier power cores, at most 2 m long",
+            "listing: typical USB-A charging cable, 3.5 to 4 mm jacket",
+            _usb_cable,
+            metal=True,
+        ),
+        VendorPart(
             "tact-7",
             "6 x 6 mm tactile switch with a 5 mm stem (the BOOT button)",
             "listing: 6 x 6 x 5 mm tactile switch",
@@ -1143,6 +1187,9 @@ CONSUMABLES = {
     "pi-ribbon": "Pi Zero camera cable (22-way to 15-way), 38 mm",
     "hookup-wire": "24 AWG stranded hook-up wire, about 1 m in two colours",
     "usb-tether-esp32": "USB cable to cut for its 5 V and GND wires, 2 m",
+    "silicone-wire": "26 AWG silicone wire, about 0.5 m in three colours",
+    "glue": "Gel cyanoacrylate (super glue) or 2-part epoxy, for the seam",
+    "grip-tape": "Grip or electrical tape for the grip (optional)",
 }
 
 

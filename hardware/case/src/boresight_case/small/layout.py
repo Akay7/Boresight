@@ -1,0 +1,256 @@
+"""Every dimension of the small gun, in one place (gun coordinates, mm:
+x forward, y left, z up; the seam between the halves is the plane y = 0).
+
+The outline is Drifter, softened (the concept sketch in the change's
+`sketches/drifter.html`), drawn as a path in the side view (x, z). Its
+curves are sampled and then rounded (`body.profile`), so that no corner
+is tighter than `ROUND_CONVEX`.
+"""
+
+from __future__ import annotations
+
+import math
+
+from boresight_case.vendor import (
+    ESP32_H,
+    ESP32_LENS,
+    ESP32_PCB,
+    ESP32_SD,
+    ESP32_W,
+    KEYCAP,
+    MX_ABOVE,
+    OV2640_BODY_T,
+    OV2640_LENS_L,
+    TACT,
+)
+
+# -- the limits the spec sets ----------------------------------------------------------
+
+REACH = (42.0, 50.0)  # grip's back to the keycap's face, at the finger
+GRIP_LENGTH = (60.0, 70.0)
+GIRTH_MAX = 100.0
+ENVELOPE = (130.0, 125.0, 34.0)  # length, height, width
+BUTTON_FORWARD = (15.0, 40.0)  # ahead of the grip's back
+BUTTON_ABOVE = (0.0, 25.0)  # above the grip's top
+BUTTON_PROUD = (0.8, 1.5)
+ANTENNA_CLEAR = 10.0
+MIN_BEND = 4.0  # no wire or the cable bends tighter than this radius
+
+# -- the body --------------------------------------------------------------------------
+
+HALF_W = ESP32_W / 2 + 3.0  # each half's thickness: the board sets it
+ROUND_CONVEX = 4.0  # every outside corner of the outline is at least this round
+ROUND_CONCAVE = 3.0
+HOLE_ROUND = 1.5  # the trigger opening's corners
+CHAMFER = 3.0  # 45 degrees, round every edge on the bed
+GRIP_CHAMFER = 5.0  # on the grip's four long edges: keeps its girth down
+
+GRIP_LEAN = math.radians(15.0)
+GRIP_TOP_Z = -26.0  # where the grip meets the frame's underside
+GRIP_BOTTOM_Z = -93.5
+GRIP_DEPTH = 21.0  # front to back, square to its lean
+GRIP_DEPTH_X = GRIP_DEPTH / math.cos(GRIP_LEAN)
+BACK_AT = (-80.0, -34.0)  # a point on the grip's back line
+
+
+def grip_back_x(z: float) -> float:
+    """The grip's back line, leaning back as it goes down."""
+    return BACK_AT[0] + math.tan(GRIP_LEAN) * (z - BACK_AT[1])
+
+
+def grip_front_x(z: float) -> float:
+    return grip_back_x(z) + GRIP_DEPTH_X
+
+
+def grip_mid_x(z: float) -> float:
+    return grip_back_x(z) + GRIP_DEPTH_X / 2
+
+
+# The straight stretches of the grip's front and back lines (z ranges),
+# where the grip chamfer runs; the rounding takes the rest.
+GRIP_FRONT_RUN = (-62.0, -86.0)
+GRIP_BACK_RUN = (-38.0, -73.0)
+
+
+def _bumps(x0: float, x1: float, n: int, h: float) -> list:
+    """Low vertebrae along the top: smooth bumps with no notch between."""
+    out = []
+    p = (x1 - x0) / n
+    for k in range(n):
+        x = x0 + k * p
+        out.append(("C", (x + 0.225 * p, 0.0), (x + 0.225 * p, h), (x + p / 2, h)))
+        out.append(("C", (x + 0.775 * p, h), (x + 0.775 * p, 0.0), (x + p, 0.0)))
+    return out
+
+
+# The outline as a path: a start point, then ("L", p), ("Q", c, p) or
+# ("C", c1, c2, p), in (x, z).
+OUTLINE = [
+    (14.0, -6.0),
+    # nose front, and the lug under the camera like an ejector rod
+    ("L", (14.0, -27.0)),
+    ("Q", (21.0, -27.0), (27.0, -30.5)),
+    ("Q", (30.0, -34.5), (27.0, -38.5)),
+    ("Q", (22.0, -40.5), (14.0, -41.0)),
+    ("L", (14.0, -43.0)),
+    ("Q", (14.0, -47.0), (10.0, -47.0)),
+    # the chin, curving down into the trigger guard
+    ("L", (-4.0, -47.0)),
+    ("Q", (-12.0, -48.0), (-14.0, -54.0)),
+    ("Q", (-17.0, -58.5), (-30.0, -58.5)),
+    ("L", (grip_front_x(-58.5), -58.5)),
+    # the grip's front, its foot and the rounded heel
+    ("L", (grip_front_x(-88.0), -88.0)),
+    (
+        "Q",
+        (grip_front_x(GRIP_BOTTOM_Z) - 0.6, GRIP_BOTTOM_Z),
+        (grip_front_x(GRIP_BOTTOM_Z) - 5.0, GRIP_BOTTOM_Z),
+    ),
+    ("L", (-88.0, GRIP_BOTTOM_Z)),
+    ("Q", (-99.0, -95.0), (-98.0, -86.0)),
+    ("Q", (-97.0, -80.0), (grip_back_x(-77.0), -77.0)),
+    # the grip's back, the beavertail and the claw hammer with its knob
+    ("L", (grip_back_x(-34.0), -34.0)),
+    ("Q", (-74.0, -26.0), (-84.0, -16.0)),
+    ("L", (-92.0, -8.0)),
+    ("Q", (-98.0, -2.0), (-96.0, 5.0)),
+    ("Q", (-94.0, 11.0), (-88.0, 10.0)),
+    ("Q", (-85.0, 9.0), (-86.0, 4.0)),
+    ("Q", (-86.5, 1.0), (-82.0, 0.0)),
+    # vertebrae along the top strap, then the front sight
+    ("L", (-78.0, 0.0)),
+    *_bumps(-78.0, -38.0, 3, 2.4),
+    ("L", (-1.0, 0.0)),
+    ("Q", (0.0, 4.5), (4.0, 4.5)),
+    ("Q", (8.0, 4.5), (9.0, 0.0)),
+    ("L", (10.0, 0.0)),
+    ("Q", (14.0, 0.0), (14.0, -4.0)),
+    ("L", (14.0, -6.0)),
+]
+
+# The trigger opening, inside the guard. Its back edge is the switch's
+# plate: straight from the frame's underside to below the keycap.
+PLATE_X = -49.5  # the plate's front face: where the switch's housing rests
+HOLE = [
+    (-20.0, -31.0),
+    ("L", (-20.0, -42.0)),
+    ("Q", (-20.0, -50.0), (-28.0, -50.0)),
+    ("L", (-44.0, -50.0)),
+    ("Q", (PLATE_X, -50.0), (PLATE_X, -45.0)),
+    ("L", (PLATE_X, -28.0)),
+    ("Q", (PLATE_X, GRIP_TOP_Z), (PLATE_X + 2.0, GRIP_TOP_Z)),
+    ("L", (-24.0, GRIP_TOP_Z)),
+    ("Q", (-20.0, GRIP_TOP_Z), (-20.0, -30.0)),
+    ("L", (-20.0, -31.0)),
+]
+
+# -- the board and camera --------------------------------------------------------------
+
+BOARD_BACK_X = 0.0
+BOARD_TOP_Z = -3.5  # under the top wall
+BOARD_CZ = BOARD_TOP_Z - ESP32_H / 2  # the board turned antenna-down
+LENS_Z = BOARD_CZ - ESP32_LENS[1]
+OV2640_BACK_X = BOARD_BACK_X + ESP32_PCB + ESP32_SD + 0.3  # on the micro-SD slot
+LENS_FRONT_X = OV2640_BACK_X + OV2640_BODY_T + OV2640_LENS_L
+NOSE_FRONT_X = 14.0
+# The wiring bay behind the board: the header pins and their joints. Its
+# sides stop short of the board's edges, which rest on lips behind them.
+BAY = (-14.0, BOARD_BACK_X, 12.95, -24.5, -2.5)  # x0, x1, half-width, z0, z1
+
+# -- the trigger -----------------------------------------------------------------------
+
+KEY_Z = -36.0  # the switch's and keycap's axis
+KEYCAP_BASE_X = PLATE_X + MX_ABOVE
+KEYCAP_FACE_X = KEYCAP_BASE_X + KEYCAP[2]
+MX_CLIP = 0.6  # the switch's clips reach this far past the cut-out's edge
+# Above the switch's body, behind the lip: room for its two wires to come
+# over the top to its pins.
+SWITCH_POCKET_TOP = -26.45
+OVER_SWITCH_Z = -27.7  # the wires' height there
+
+# -- the spare buttons -----------------------------------------------------------------
+
+# Both on the left face, above the grip, under a right thumb: A in front.
+BUTTONS = {"A": (-50.0, -13.0), "B": (-60.0, -13.0)}
+BUTTON_STEM = 13.0  # tact-13: from the body's back to the stem's tip
+BUTTON_PROUD_BY = 1.0
+BUTTON_BACK_Y = HALF_W + BUTTON_PROUD_BY - BUTTON_STEM
+BUTTON_FRONT_Y = BUTTON_BACK_Y + TACT[1]
+
+# -- locating pegs (right half) and their holes (left half) ----------------------------
+
+PEGS = ((22.0, -34.0), (-90.0, -88.0), (-84.0, -8.0))
+PEG_D = 3.0
+PEG_H = 3.0
+
+# -- wires -----------------------------------------------------------------------------
+
+WIRE_D = 1.4  # 26 AWG silicone
+SLACK = 10.0  # added to each wire's path when cut
+# The routes, as polylines in the side view; each lies in a groove in the
+# left half's seam face. `wires` is how many run in it.
+ROUTES = {
+    "upper": {"path": [(-14.0, -13.0), (-46.75, -13.0)], "wires": 3},
+    "between": {"path": [(-53.25, -13.0), (-56.75, -13.0)], "wires": 2},
+    "lower": {"path": [(-14.0, -20.0), (-46.0, -20.0), (-52.0, -27.7)], "wires": 1},
+    "gnd-3": {"path": [(-60.0, -16.25), (-60.0, -23.0), (-56.0, -27.7)], "wires": 1},
+}
+CABLE_PATH = [
+    (-84.0, -98.0),
+    (-84.0, -84.0),
+    (-76.0, -84.0),
+    (-76.0, -72.0),
+    (-69.0, -40.0),
+    (-69.0, -18.0),
+    (-63.0, -5.5),
+    (BAY[0], -5.5),
+]
+
+# Which header pin each wire lands on: (row, pin), rows as in vendor.ESP32_HEADER.
+PINS = {
+    "trigger": (+1, 4),  # IO13
+    "button A": (+1, 6),  # IO14
+    "button B": (+1, 5),  # IO15
+    "GND 1": (-1, 4),  # GND
+    "cable 5V": (+1, 1),  # 5V
+    "cable GND": (+1, 2),  # GND
+}
+
+# -- decoration: lines cut into the outer faces ----------------------------------------
+
+DEBOSS = 0.8  # deep; the filament changes at this height
+STROKE = 1.2  # wide
+
+
+def _arc(x0: float, x1: float, z: float, sag: float) -> list[tuple[float, float]]:
+    n = 12
+    return [
+        (x0 + (x1 - x0) * i / n, z + sag * math.sin(math.pi * i / n))
+        for i in range(n + 1)
+    ]
+
+
+def _vein(z0: float, z1: float, amp: float, shift: float) -> list[tuple[float, float]]:
+    n = 16
+    return [
+        (
+            grip_mid_x(z0 + (z1 - z0) * i / n)
+            + shift
+            + amp * math.sin(2.2 * math.pi * i / n),
+            z0 + (z1 - z0) * i / n,
+        )
+        for i in range(n + 1)
+    ]
+
+
+STROKES = [
+    # flutes on the cylinder
+    *[_arc(-10.0, 6.0, z, 2.5) for z in (-14.0, -22.0, -30.0, -38.0)],
+    # the veins through the grip
+    _vein(-40.0, -84.0, 2.0, 0.0),
+    _vein(-56.0, -72.0, 1.2, 3.2),
+    # the line along the frame, and along the lug
+    [(-76.0, -22.0), (-70.0, -20.5), (-64.0, -20.0), (-38.0, -20.0)],
+    [(16.0, -33.5), (25.0, -34.5)],
+]
+EYES = [((-30.0, -11.0), 4.0, 2.2), ((-72.5, -9.0), 3.5, 2.0)]  # centre, rx, rz

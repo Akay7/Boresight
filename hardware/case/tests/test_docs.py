@@ -217,6 +217,10 @@ HAND_CHECKED = (
     "Plugging HDMI with covers on",
     "A two-colour gun",
     "Restyling keeps the zero",
+    "Setup mode still opens",
+    "Nothing rattles",
+    "Full travel",
+    "A pull on the cable",
 )
 
 
@@ -229,3 +233,26 @@ def test_every_hand_checked_scenario_is_on_the_checklist():
     for name in HAND_CHECKED:
         assert f"#### Scenario: {name}" in texts, name
         assert f"*{name}*" in checklist, name
+
+
+def test_the_small_gun_section_matches_its_build(tmp_path):
+    """Every file the section names is one `build-small` writes, and its
+    pins are the ones the gun is wired to."""
+    from boresight_case.config import Printer
+    from boresight_case.small import layout as SL
+    from boresight_case.small.assembly import NAME
+    from boresight_case.small.output import build_small
+    from boresight_case.vendor import ESP32_HEADER
+
+    text = section("The small gun")
+    out = build_small(Printer(), tmp_path / NAME)
+    assert f"dist/{NAME}/" in text
+    for name in re.findall(r"`([a-z0-9/_.-]+\.(?:stl|md|csv|svg))`", text):
+        assert (out / name).is_file(), name
+    pins = {ESP32_HEADER[r][p - 1] for r, p in SL.PINS.values()}
+    for pin in pins - {"GND", "5V"}:
+        assert pin in text, pin
+    kconfig = (REPO / "firmware/boresight-cam/main/Kconfig.projbuild").read_text()
+    block = kconfig[kconfig.index("config BORESIGHT_TRIGGER_GPIO") :]
+    default = re.search(r"default (\d+)", block).group(1)
+    assert f"IO{default} and GND" in text

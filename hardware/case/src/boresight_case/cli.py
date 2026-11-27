@@ -42,6 +42,19 @@ def _parser() -> argparse.ArgumentParser:
         help="list what would be built without modelling anything",
     )
 
+    sm = sub.add_parser(
+        "build-small",
+        help="build the small gun for a child's hand",
+        description="Write the small ESP32-CAM gun: its two halves (STL and "
+        "3MF, ready to print), the parts list with the wiring table and the "
+        "assembly order, and an exploded view. Only [printer] is read from "
+        "the file.",
+    )
+    sm.add_argument(
+        "config", nargs="?", type=Path, help="printer settings from this file"
+    )
+    sm.add_argument("--out", type=Path, default=Path("dist"), help="output directory")
+
     c = sub.add_parser(
         "coupon",
         help="build the fit-test coupon",
@@ -85,6 +98,31 @@ def _describe(cfg: Config) -> str:
     return "\n".join(lines)
 
 
+def _describe_small() -> str:
+    from boresight_case.small.assembly import ALLOWED, LEFT, NAME, RIGHT
+
+    lines = [f"{NAME}:", "  the small gun for a child's hand, two glued halves"]
+    lines += [f"  {LEFT}", f"  {RIGHT}"]
+    return (
+        "\n".join(lines)
+        + "\n"
+        + "\n".join(
+            f"  buy {k}" + (f" x {n}" if n > 1 else "")
+            for k, n in sorted(ALLOWED.items())
+        )
+    )
+
+
+def _build_small(printer, out: Path) -> Path:
+    from boresight_case.small.assembly import NAME, SmallGunError
+    from boresight_case.small.output import build_small
+
+    try:
+        return build_small(printer, out / NAME)
+    except SmallGunError as e:
+        raise ConfigError(f"the small gun fails its checks: {e}") from None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -121,6 +159,8 @@ def _run(args: argparse.Namespace) -> int:
             configs = [load(args.config)]
         if args.dry_run:
             print("\n".join(_describe(cfg) for cfg in configs))
+            if args.all:
+                print(_describe_small())
             return 0
         from boresight_case import export
 
@@ -130,10 +170,17 @@ def _run(args: argparse.Namespace) -> int:
                 configs, args.out, progress=lambda cfg: print(f"built {cfg.name}")
             )
             print(f"parts library -> {out}")
+            print(f"built small gun -> {_build_small(configs[0].printer, args.out)}")
             return 0
         for cfg in configs:
             out = export.build_configuration(cfg, args.out / cfg.name)
             print(f"built {cfg.name} -> {out}")
+        return 0
+    if args.command == "build-small":
+        from boresight_case.config import Printer, load_printer
+
+        printer = load_printer(args.config) if args.config else Printer()
+        print(f"built small gun -> {_build_small(printer, args.out)}")
         return 0
     if args.command == "coupon":
         from boresight_case.coupon import build_coupon

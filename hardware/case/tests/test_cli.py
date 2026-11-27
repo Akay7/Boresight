@@ -54,3 +54,27 @@ def test_build_one_shipped_configuration_by_name(capsys):
     out = capsys.readouterr().out
     assert f"{name}:" in out and "trigger-blade" in out
     assert main(["build", "--shipped", "nope", "--dry-run"]) == 2
+
+
+def test_build_small_writes_the_halves_the_parts_list_and_the_drawing(tmp_path, capsys):
+    from boresight_case.mesh import load_mesh_file
+
+    f = tmp_path / "printer.toml"
+    # Only [printer] is read: the rest of a gun's file is ignored.
+    f.write_text('[build]\nboard = "pi-zero-2w"\n[printer]\nclearance = 0.3\n')
+    assert main(["build-small", str(f), "--out", str(tmp_path)]) == 0
+    out = tmp_path / "small-esp32-cam"
+    for name in ("small-left", "small-right"):
+        for ext in (".stl", ".3mf"):
+            assert (out / "parts" / f"{name}{ext}").is_file()
+        lo = load_mesh_file(out / "parts" / f"{name}.stl").bounding_box()
+        assert abs(lo[2]) < 0.01  # resting on the bed
+    for name in ("bom.md", "bom.csv", "exploded.svg"):
+        assert (out / name).is_file()
+    assert "clearance 0.3 mm" in (out / "bom.md").read_text()
+
+
+def test_dry_run_all_lists_the_small_gun(capsys):
+    assert main(["build", "--all", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "small-esp32-cam:" in out and "small-left" in out and "small-right" in out
