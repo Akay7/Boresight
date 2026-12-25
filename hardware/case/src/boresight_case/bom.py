@@ -8,7 +8,7 @@ import io
 from collections import Counter
 from dataclasses import dataclass
 
-from boresight_case import wiring
+from boresight_case import nets, wiring
 from boresight_case.assembly import Assembly
 from boresight_case.vendor import CONSUMABLES, VENDOR
 
@@ -73,13 +73,28 @@ def teardown_bolts(a: Assembly) -> Counter:
     return Counter(b.key for b in a.bought if b.teardown)
 
 
+def warning(faults: list[tuple[str, str, bool]]) -> list[str]:
+    """The head of a parts list whose gun has known faults."""
+    if not faults:
+        return []
+    out = ["> **Do not build this gun yet.** It has known faults:", ">"]
+    for _, what, danger in faults:
+        out.append(f"> - {'**Can damage hardware.** ' if danger else ''}{what}")
+    return [*out, ""]
+
+
 def markdown(a: Assembly) -> str:
+    from boresight_case.buildability import known
+    from boresight_case.buildability.plans.modular import steps
+
     cfg = a.config
     rows = lines(a)
+    faults = known.of_gun(f"modular {cfg.name}")
     barrels = ("no barrel (compact)", "one barrel", "two barrels (long)")[cfg.barrels]
     out = [
         f"# Bill of materials: {cfg.name}",
         "",
+        *warning(faults),
         f"Board {cfg.board} (camera {cfg.camera}), {barrels}, "
         f"power drawer {cfg.power}, "
         f"trigger {cfg.mechanism} with {cfg.trigger}, feedback {cfg.feedback}, "
@@ -105,6 +120,10 @@ def markdown(a: Assembly) -> str:
     out += wiring.markdown_table(cfg)
     out += [""]
     out += [f"Plus: {r.spec}." for r in rows if r.kind == "consumable"]
+    out += ["", "## The hub's connections", ""]
+    out += nets.hub_table(cfg)
+    out += ["", "## Build order", ""]
+    out += [f"{i}. {step}" for i, step in enumerate(steps(a), 1)]
     teardown = teardown_bolts(a)
     out += [
         "",

@@ -209,14 +209,14 @@ SLACK = 10.0  # added to each wire's path when cut
 ROUTES = {
     "upper": {"path": [(-14.0, -13.0), (-30.45, -13.0)], "wires": 3},
     "between": {"path": [(-49.55, -13.0), (-52.95, -13.0)], "wires": 2},
-    "lower": {"path": [(-14.0, -23.5), (-46.0, -23.5), (-52.0, -27.7)], "wires": 1},
-    "gnd-3": {"path": [(-53.9, -20.5), (-56.0, -27.7)], "wires": 1},
+    "lower": {"path": [(-14.0, -23.5), (-50.5, -23.5), (-54.0, -27.7)], "wires": 1},
+    "gnd-3": {"path": [(-53.9, -19.5), (-56.0, -27.7)], "wires": 1},
 }
 # Where wires that share a groove enter a side switch's pocket, the left
 # half's pocket is only as deep as the plate leaves it, so the right half
 # has a recess for them to dip into: (x0, x1, route).
 MOUTH_DEPTH = 2.5
-MOUTHS = ((-30.5, -26.1, "upper"), (-53.0, -49.5, "between"))
+MOUTHS = ((-31.0, -26.1, "upper"), (-53.5, -49.0, "between"))
 # Up the grip along its middle, forward through the trigger
 # guard, up the chin behind the board (12.5 mm clear of the antenna) and
 # into the bay's bottom.

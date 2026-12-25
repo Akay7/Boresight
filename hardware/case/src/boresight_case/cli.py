@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import sys
 from pathlib import Path
 
@@ -69,6 +70,23 @@ def _parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="list the shipped configurations by name")
     ls.add_argument("--json", action="store_true", help="as a JSON array")
 
+    ck = sub.add_parser(
+        "check",
+        help="check that a gun can be put together, wired and used",
+        description="Follow a gun's build steps on its model: every part's "
+        "way in, every tool's reach, every lead's length, the wiring and the "
+        "print. Lists each problem and marks the known ones. Exits with 1 if "
+        "there is one that is not known yet.",
+    )
+    gun = ck.add_mutually_exclusive_group(required=True)
+    gun.add_argument("config", nargs="?", type=Path, help="a configuration TOML file")
+    gun.add_argument("--small", action="store_true", help="the small gun")
+    gun.add_argument(
+        "--all",
+        action="store_true",
+        help="the small gun and every shipped configuration (several minutes)",
+    )
+
     s = sub.add_parser(
         "check-skin",
         help="check third-party skin parts against the skin interface",
@@ -123,6 +141,39 @@ def _build_small(printer, out: Path) -> Path:
         raise ConfigError(f"the small gun fails its checks: {e}") from None
 
 
+def _print_faults(names: list[str]) -> None:
+    """The known faults of the modular guns just built, each once."""
+    from boresight_case.buildability import known
+
+    faults = {f[0]: f for n in names for f in known.of_gun(f"modular {n}")}
+    if not faults:
+        return
+    print("DO NOT BUILD YET. Known faults:")
+    for _, what, danger in sorted(faults.values(), key=lambda f: not f[2]):
+        print(f"  - {'[can damage hardware] ' if danger else ''}{what}")
+
+
+def _check(args: argparse.Namespace) -> int:
+    from boresight_case.buildability import report
+    from boresight_case.config import Printer, shipped_configurations
+
+    new = 0
+    reports = []
+    if args.config:
+        reports = [report.modular(load(args.config))]
+    elif args.small:
+        reports = [report.small(Printer())]
+    else:
+        reports = itertools.chain(
+            [report.small(Printer())], report.many(shipped_configurations())
+        )
+    for r in reports:
+        print(r.text(), flush=True)
+        new += len(r.new)
+    print(f"Not checked: {report.NOT_CHECKED}")
+    return 1 if new else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -171,11 +222,15 @@ def _run(args: argparse.Namespace) -> int:
             )
             print(f"parts library -> {out}")
             print(f"built small gun -> {_build_small(configs[0].printer, args.out)}")
+            _print_faults([cfg.name for cfg in configs])
             return 0
         for cfg in configs:
             out = export.build_configuration(cfg, args.out / cfg.name)
             print(f"built {cfg.name} -> {out}")
+        _print_faults([cfg.name for cfg in configs])
         return 0
+    if args.command == "check":
+        return _check(args)
     if args.command == "build-small":
         from boresight_case.config import Printer, load_printer
 

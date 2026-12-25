@@ -262,18 +262,77 @@ def test_the_small_gun_section_matches_its_build(tmp_path):
 
 def test_the_small_guns_steps_are_the_parts_lists():
     """The README and bom.md give the same steps, notes and filament."""
-    from boresight_case.small.output import ASSEMBLY_ORDER, COLOURS, NOTES
+    from boresight_case.buildability.plans.small import STEPS
+    from boresight_case.small.output import COLOURS, NOTES
 
     text = " ".join(section("The small gun").split())
-    for n, step in enumerate(ASSEMBLY_ORDER, 1):
+    for n, step in enumerate(STEPS, 1):
         assert f"{n}. {step}" in text, step
     for words in (*NOTES, COLOURS):
         assert words in text, words
 
 
 def test_the_small_guns_setup_hold_is_the_firmwares():
-    from boresight_case.small.output import ASSEMBLY_ORDER
+    from boresight_case.buildability.plans.small import STEPS
 
     setup = (REPO / "firmware/boresight-cam/main/setup.c").read_text()
     ms = int(re.search(r"#define HOLD_MS (\d+)u", setup).group(1))
-    assert f"holding for {ms // 1000} seconds" in " ".join(ASSEMBLY_ORDER)
+    assert f"holding for {ms // 1000} seconds" in " ".join(STEPS)
+
+
+def test_the_modular_guns_steps_are_the_plans():
+    """The README gives the standard gun's steps, and the two that differ
+    with the push button."""
+    from boresight_case.assembly import build
+    from boresight_case.buildability.plans.modular import steps
+
+    text = section("Building the modular gun")
+    std, button = text.split("With the push button")
+    std, button = " ".join(std.split()), " ".join(button.split())
+    ours = steps(build(Config(), with_skins=True))
+    theirs = steps(build(Config(mechanism="button"), with_skins=True))
+    end = 0
+    for n, step in enumerate(ours, 1):
+        end = std.index(f"{n}. {step}", end)
+    assert f" {len(ours) + 1}. " not in std
+    assert len(ours) == len(theirs)
+    for n, (a, b) in enumerate(zip(ours, theirs, strict=True), 1):
+        assert (f"{n}. {b}" in button) == (a != b), b
+
+
+def test_the_readme_warns_while_faults_are_listed():
+    """Which guns can be built today, and what can damage hardware."""
+    from boresight_case.buildability import known
+
+    text = " ".join(section("What can be built today").split())
+    faulty = [k for k in known.known() if any(g.startswith("modular") for g in k.guns)]
+    assert ("Do not print or wire the modular gun yet" in text) == bool(faulty)
+    assert "The small gun can be built" in text
+    assert not known.of_gun("small-esp32-cam")
+    if any(k.danger for k in faulty):
+        assert "can damage hardware" in text
+        for words in ("5 V test pin", "USB host cable", "contact is positive"):
+            assert words in text, words
+
+
+def test_the_readme_gives_no_pin_setting_the_software_refuses():
+    source = (REPO / "src/boresight/gun/config.py").read_text()
+    block = source[source.index("class PinsConfig") :].split("@dataclass")[0]
+    keys = set(re.findall(r"^    (\w+):", block, re.M))
+    assert {"trigger", "led"} <= keys
+    for key in re.findall(r"`\[pins\] (\w+)", README):
+        assert key in keys, key
+
+
+def test_the_review_checklist_covers_what_no_check_does():
+    from boresight_case.buildability import registry
+
+    registry.load()
+    text = (ROOT / "REVIEW.md").read_text()
+    for name in registry.CHECKS:
+        assert f"`{name}`" in text, name
+    design = REPO / "openspec"
+    assert any(design.rglob("*add-case-buildability-checks/design.md"))
+    skill = REPO / ".claude/skills/review-case-build/SKILL.md"
+    assert "disable-model-invocation: true" in skill.read_text()
+    assert "hardware/case/REVIEW.md" in skill.read_text()

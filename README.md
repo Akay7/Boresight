@@ -55,7 +55,7 @@ any subset that surrounds the aim point stays within ~18mm.
 | *or* Raspberry Pi Zero 2 W + a CSI camera or USB webcam | A self-contained gun: the Pi aims with its own camera and plugs into the host as a USB mouse, with no server and no Wi-Fi. See [The Raspberry Pi gun](#the-raspberry-pi-gun) |
 | USB-serial adapter, 3.3 V logic | ESP32-CAM only. The board has no USB port of its own, so flashing goes through one |
 | 5 V supply, at least 1 A | ESP32-CAM only. The camera and radio draw current in bursts, and a weak supply shows up as brown-out resets. The printed case's battery drawers and regulator are one |
-| Printed case | The recommended shell for the ESP32-CAM or the Pi gun: modular and printable, held together by steel bolts, with AA, AAA, 18650 or USB power, one or two barrels or none, an MX-style or lever microswitch trigger, an optional feedback device, and swappable covers. See [The printed case](#the-printed-case) |
+| Printed case | Not buildable yet, except the small ESP32-CAM gun. Meant as the shell for the ESP32-CAM or the Pi gun: modular and printable, held together by steel bolts, with AA, AAA, 18650 or USB power, one or two barrels or none, an MX-style or lever microswitch trigger, an optional feedback device, and swappable covers. See [The printed case](#the-printed-case) |
 | *or* NES Zapper shell | Gut the phototransistor board. With the phone, the trigger microswitch goes unused since the trigger is on-screen; with an ESP32-CAM it is wired to GPIO13 and becomes the trigger |
 | Matte cardstock | Marker substrate. Never glossy |
 
@@ -1725,8 +1725,10 @@ Full detail — the build, the manifest, manual verification against
 ## The printed case
 
 A modular, printable case for both self-contained guns lives in
-[hardware/case/](hardware/case/README.md). Its bones (receiver, barrels,
-grip and rear cap) join at ports, and steel bolts through the plastic
+[hardware/case/](hardware/case/README.md). **It cannot be built yet:** a
+review found parts that do not go in and wiring that can damage a board.
+Only the small ESP32-CAM gun there can, and that README says why. Its
+bones (receiver, barrels, grip and rear cap) join at ports, and steel bolts through the plastic
 hold every bone, module and cover: no printed hook or latch holds
 anything. It takes either board kit: the ESP32-CAM in a nose on the
 muzzle, or the Pi Zero 2 W on a sled in the barrel behind a Camera Module 2

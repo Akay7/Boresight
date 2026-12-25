@@ -51,8 +51,11 @@ is a function of the configuration, in `plans/modular.py` and
 | `Join` | a soldered or plugged end | reach, lead length, netlist |
 | `Drive` | a screw, its tool and where its nut is held | reach |
 | `Fill` | glue or hot glue in a well or on a seam | room |
-| `Test` | what to measure or switch on, with what applied where | reach, netlist |
-| `Bench` | a group built on its own, then placed as one | as above |
+| `Touch` | a probe, a plug or a fingertip brought to a point | reach |
+| `Apply` | what a bench test puts on which net, and what it unplugs first | netlist |
+| `Loose`, `Take`, `Offer`, `Unjoin` | a part waiting beside its place, taken out, or held off while its leads are joined | motion, lead length |
+
+A `Place` into any group but the gun is bench work; the group is then placed as one.
 
 Each step has its text. `bom.md` prints the texts, and `test_docs`
 compares the README's with them, as the small gun does now. Every part,
@@ -86,7 +89,7 @@ what catches a switch that was wired too early.
 A table in `reach.py` gives each tool's swept shape: a 2.5 mm key, a
 screwdriver, a nut spanner, two fingertips, an iron's tip and a meter
 probe, and the bodies of USB-C, micro-USB and HDMI plugs. Each has a
-source. A `Join`, `Drive` or `Test` passes if one of its allowed approach
+source. A `Join`, `Drive` or `Touch` passes if one of its allowed approach
 directions is clear from the open air to the joint.
 
 ### Lead length is judged when the end is joined
@@ -102,7 +105,7 @@ A ribbon gets the same check with its own rules: a flat cable folds, and
 turns its plane only at a 45° fold.
 
 ### Wires as bundles
-`wires.py` takes over `BUNDLE` and the rolling-ball test from
+`leads.py` takes over `BUNDLE` and the rolling-ball test from
 `small/checks.py` and runs it along each route's whole length, mouths
 included, for the number of wires there and the thickest wire the parts
 list allows.
@@ -125,7 +128,7 @@ passive, switch, diode, fuse) and limits, each with a source like
 `wiring.leads` builds its ways from it.
 
 For each power state (drawer, cell voltage from full to empty, switch,
-host cable) and each `Test` action, voltages are spread through closed
+host cable) and each `Apply` action, voltages are spread through closed
 switches and conducting diodes, and the worst-case currents summed. The
 checks look for pins over their limit, parts over their rating, a supply
 that feeds another, a short, a cell with no fuse, a supply with no path,
@@ -164,47 +167,58 @@ only the user can start it, because it is slow and costs much more than
 the checks. A person can use the checklist without it.
 
 ### What each review finding becomes
-The reviews reported these. Implementation confirms each against the model
-or its source before planting it.
+The reviews reported these on 2026-12-25. Each was then confirmed as the last
+column says.
 
-| Finding | Gun | Check |
-| --- | --- | --- |
-| Hub: switch, LEDs and sockets hit the receiver sliding in | modular | motion |
-| Start/Select panel: stems hit the wall | modular | motion |
-| Side switches wired before they go through their cut-outs | small | openings |
-| Battery and trigger sockets not over the hub board's pads | modular | reach (solder) |
-| Battery and trigger leads too short to plug in | modular | lead length |
-| Pi's power plug, retainer and SD card need an order nobody wrote | modular | plan, motion |
-| Charging port 7 mm deep | modular | service plan |
-| Camera ribbon too short for its folds | modular | lead length |
-| Cable clamp leaves a 4 mm cable loose | modular | motion (contact expected) |
-| Wires pinched at the pocket mouths | small | wires |
-| Switch cut-out too small, solder room filled | small | motion, reach |
-| 5 V put on a 3.3 V pin in a bench check | modular | netlist (`Test`) |
-| Host cable fed from the cells | modular | netlist |
-| Power switch and motor over their ratings | modular | netlist |
-| Cells unfused, polarity unmarked, charger pads undocumented | modular | netlist |
-| LRA on the ESP32-CAM has no 3.3 V | modular | netlist |
-| `[pins]` keys the software refuses | modular | plan text, tested against its loader |
-| Test pins said to be behind a cover | modular | reach (probe) |
-| AA and AAA wires blocked by a solid stop plate | modular | wires |
-| Trigger's switch and plate cannot go in as the README says | modular | motion |
-| Microswitch plate fits neither its slot nor its switch | modular | motion |
-| ESP32-CAM cannot go in after the debug board; muzzle ring caught by BOOT | modular | motion |
-| Capacitor said to sit across 5V, but no wire brings 5V | modular | netlist |
-| Drawer, nose and cover shelves held at one end; pointed crush tubes start in mid-air | modular | printing |
-| Nut bosses joined by 0.25 mm; a 0.01 mm skin in the trigger housings | modular | printing |
-| Bolts 7 mm past the covers; a wrench needed where the README says none | modular | reach |
-| Push button moves 4.5 mm before it meets its switch | modular | motion (contact expected) |
-| Contacts, light guide and small AA holders held by nothing | modular | motion (contact expected) |
-| Cells, wire length and unused sockets wrong in the parts list | modular | plan and netlist against `bom.py` |
+| Finding | Gun | Check | Confirmed |
+| --- | --- | --- | --- |
+| Hub: switch, LEDs and sockets hit the receiver sliding in | modular | motion | measured: up to 305 mm³, from either end |
+| Start/Select panel: stems hit the wall | modular | motion | measured: stems reach y 19.5, the wall is at 15.5; 24 mm³ from either end |
+| Side switches wired before they go through their cut-outs | small | openings | fixed; seen in the old steps |
+| Battery and trigger sockets not over the hub board's pads | modular | reach (solder) | measured: the nearer pin is 2.95 mm off the board's face |
+| Battery and trigger leads too short to plug in | modular | lead length | measured: the front contact is 26.1 mm from the plug in a straight line, the lead is 25 mm |
+| Pi's power plug, retainer and SD card need an order nobody wrote | modular | plan, motion | measured: the sled goes in only from the muzzle, and the retainer cannot follow it in |
+| Charging port 7 mm deep | modular | service plan | measured: 7.0 mm, in a 9.6 × 3.9 mm hole |
+| Camera ribbon too short for its folds | modular | lead length | estimated by the review, about 49 mm against 38; no ribbon is modelled |
+| Cable clamp leaves a 4 mm cable loose | modular | motion (contact expected) | measured: a fixed 5.0 mm gap |
+| Wires pinched at the pocket mouths | small | wires | fixed; planted in `test_small` |
+| Switch cut-out too small, solder room filled | small | motion, reach | fixed; planted in `test_small` |
+| 5 V put on a 3.3 V pin in a bench check | modular | netlist (`Apply`) | read: README, Feedback; the drive line is IO12 or GPIO22 in `wiring.py` |
+| Host cable fed from the cells | modular | netlist | read: the hub's 5 V and the Pi's USB port share its 5 V rail, and nothing says to switch the cells off |
+| Power switch and motor over their ratings | modular | netlist | the switch's 0.3-0.5 A is from a distributor's listing; task 4.1 finds each limit's source |
+| Cells unfused, polarity unmarked, charger pads undocumented | modular | netlist | read: no fuse but the solenoid's, no word on which contact is +, or on B± and OUT± |
+| LRA on the ESP32-CAM has no 3.3 V | modular | netlist | read: `FEEDBACK_PINS` wants 3V3, the board lead brings none |
+| `[pins]` keys the software refuses | modular | plan text, tested against its loader | run: `ConfigError: unknown key(s) in [pins]: select, start` |
+| Test pins said to be behind a cover | modular | reach (probe) | measured: they point to the middle of the gun, behind the hub's plate |
+| AA and AAA wires blocked by a solid stop plate | modular | wires | measured: no gap takes a 1.4 mm wire |
+| Trigger's switch and plate cannot go in as the README says | modular | motion | measured: 608 mm³ through the slot; the empty plate alone goes in |
+| Microswitch plate fits neither its slot nor its switch | modular | motion | measured: 42 mm³ in the slot, and the switch hits its pegs from every side |
+| ESP32-CAM cannot go in after the debug board; muzzle ring caught by BOOT | modular | motion | measured on straight paths: 722 mm³ and 19 mm³; tilting not tried |
+| Capacitor said to sit across 5V, but no wire brings 5V | modular | netlist | read: the debug plug's pins 3-8 have no 5V |
+| Drawer, nose and cover shelves held at one end; pointed crush tubes start in mid-air | modular | printing | task 2.9 measures them |
+| Nut bosses joined by 0.25 mm; a 0.01 mm skin in the trigger housings | modular | printing | the skin measured: 0.87 mm³ in the plunger's way; the bosses read: a 6 mm boss with a 5.5 mm slot |
+| Bolts 7 mm past the covers; a wrench needed where the README says none | modular | reach | measured: bolts end at y −28.5, covers at −21.6 |
+| Push button moves 4.5 mm before it meets its switch | modular | motion (contact expected) | measured: 4.5 mm |
+| Contacts and small AA holders held by nothing | modular | motion (contact expected) | measured: the contacts slide 2 mm out of their pockets; the holder slides sideways |
+| Cells, wire length and unused sockets wrong in the parts list | modular | plan and netlist against `bom.py` | read in a generated `bom.md` |
+
+Writing the plan found an order that avoids two of these: the hub's bare
+plate goes in first and its board after it, and the muzzle ring goes on
+before the nose. It also found three faults no review had:
+
+- the hub's two screws are behind the receiver's right wall, out of a
+  straight key's reach;
+- the board lead's plug scrapes the nose's roof by 0.4 mm;
+- the small gun had a 0.2 mm wall at a looser clearance (fixed).
+
+The light guide was reported loose too. It has 0.2 mm of play and cannot
+fall out, so it is not listed.
 
 For a review, not a check: a step nobody thought to write, wording that
 misleads, part sizes from listings, and how glue, solder and heat behave.
 
 The 2026-12-25 reviews covered the small gun, the modular ESP32-CAM gun
-and the modular Pi gun. The hub, the blocked AA and AAA wires and the bolt
-length were measured a second time while this was written. The small gun
+and the modular Pi gun. The small gun
 was tested for the two print faults and has neither: its longest ledge is
 about 1 mm.
 

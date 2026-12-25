@@ -1,0 +1,205 @@
+# Faults of the guns that are known and not fixed yet (see known.py).
+# `what` is printed for the builder. `guns` and `parts` are patterns.
+# `danger` marks one that can damage hardware or a cell.
+
+# -- electronics -----------------------------------------------------------------------
+
+[[fault]]
+id = "contact-polarity"
+what = "Nothing says which battery contact is positive. A drawer wired the other way round puts the supply on the hub backwards: mark the contacts before you wire them."
+guns = ["modular *"]
+danger = true
+matches = [
+    { check = "polarity", parts = ["spring contact *"] },
+    { check = "polarity", parts = ["flat contact *"] },
+]
+
+[[fault]]
+id = "charger-polarity"
+what = "Nothing says which of the charger's pads go to the cell and which to the contacts. The wrong way round destroys the charger and can hurt the cell."
+guns = ["modular *_18650_*"]
+danger = true
+matches = [{ check = "polarity", parts = ["charger *"] }]
+
+[[fault]]
+id = "unfused-cells"
+what = "The AA and AAA drawers have no fuse, and their two contacts are bare. A key or a coin across a loose drawer shorts the cells."
+guns = ["modular *_aa_*", "modular *_aaa_*"]
+danger = true
+matches = [{ check = "fuse", parts = ["4 AA* cells"] }]
+
+[[fault]]
+id = "host-fed-by-cells"
+what = "With its cells switched on, a Pi on a USB host cable feeds current into the host. Switch the cells off first."
+guns = ["modular pi-*_aa_*", "modular pi-*_aaa_*", "modular pi-*_18650_*"]
+danger = true
+matches = [{ check = "back-feed", parts = ["the USB host"] }]
+
+[[fault]]
+id = "power-switch-rating"
+what = "The power switch carries more current than it is rated for."
+guns = ["modular *"]
+danger = true
+matches = [{ check = "overload", parts = ["power switch"] }]
+
+[[fault]]
+id = "motor-voltage"
+what = "The vibration motor gets 5 V and takes 3.6 V at most."
+guns = ["modular *_vibration*"]
+danger = true
+matches = [{ check = "over-voltage", parts = ["coin motor"] }]
+
+[[fault]]
+id = "capacitor-unsupplied"
+what = "No wire brings 5 V to the debug board, so its capacitor does nothing."
+guns = ["modular esp32-cam_*"]
+matches = [{ check = "unsupplied", parts = ["capacitor"] }]
+
+[[fault]]
+id = "lra-unsupplied"
+what = "No wire brings the ESP32-CAM's 3.3 V to the LRA's driver, so it does nothing."
+guns = ["modular esp32-cam_*_lra*"]
+matches = [{ check = "unsupplied", parts = ["LRA driver"] }]
+
+# -- the build -------------------------------------------------------------------------
+
+[[fault]]
+id = "hub-screws"
+what = "The hub's two screws are behind the receiver's right wall: a straight key does not reach them, only a bent one's short arm might."
+guns = ["modular *"]
+matches = [{ check = "reach", parts = ["hub screw *"] }]
+
+[[fault]]
+id = "sockets-off-the-board"
+what = "The battery and trigger sockets' pins miss the hub's board by 3 mm, so they cannot be soldered to it."
+guns = ["modular *"]
+matches = [
+    { check = "pads", parts = ["battery socket", "hub perfboard"] },
+    { check = "pads", parts = ["trigger socket", "hub perfboard"] },
+]
+
+[[fault]]
+id = "battery-lead-short"
+what = "The battery lead is too short to plug in with the grip off, and there is no way to it once the grip is on."
+guns = ["modular *"]
+matches = [{ check = "lead length", parts = ["battery lead"] }]
+
+[[fault]]
+id = "button-trigger-lead-short"
+what = "The push button's trigger lead is too short to plug in with the grip off."
+guns = ["modular *_button-*"]
+matches = [{ check = "lead length", parts = ["trigger lead"] }]
+
+[[fault]]
+id = "blade-path"
+what = "The trigger blade has no straight way into its housing: it needs a twist, or some filing."
+guns = ["modular *_bolt-*"]
+matches = [{ check = "motion", parts = ["trigger-blade", "trigger-housing-bolt"] }]
+
+[[fault]]
+id = "microswitch-plate"
+what = "The microswitch's plate fits neither its slot in the trigger housing nor its switch."
+guns = ["modular *-microswitch_*"]
+matches = [
+    { check = "motion", parts = ["switch-plate-microswitch", "trigger-housing-*"] },
+    { check = "motion", parts = ["trigger switch", "switch-plate-microswitch"] },
+    { check = "printing", parts = ["switch-plate-microswitch", "*"] },
+]
+
+[[fault]]
+id = "button-free-travel"
+what = "The push button moves 4.5 mm before it meets its switch, and nothing holds it back."
+guns = ["modular *_button-*"]
+matches = [{ check = "held", parts = ["button-plunger"] }]
+
+[[fault]]
+id = "esp32-cam-path"
+what = "The ESP32-CAM has no straight way into the nose: it goes in only tilted, if at all."
+guns = ["modular esp32-cam_*"]
+matches = [
+    { check = "motion", parts = ["ESP32-CAM", "nose-esp32-cam"] },
+    { check = "motion", parts = ["camera", "nose-esp32-cam"] },
+]
+
+[[fault]]
+id = "board-plug-path"
+what = "The board lead's plug scrapes the nose's roof by 0.4 mm on its way onto the ESP32-CAM."
+guns = ["modular esp32-cam_*"]
+matches = [{ check = "motion", parts = ["hub plug", "nose-esp32-cam"] }]
+
+[[fault]]
+id = "button-panel-path"
+what = "The Start and Select buttons hit the receiver's wall as their panel slides in."
+guns = ["modular *_buttons*"]
+matches = [{ check = "motion", parts = ["* button", "receiver"] }]
+
+[[fault]]
+id = "camera-ribbon-short"
+what = "The Pi's camera ribbon is too short for the folds it has to make."
+guns = ["modular pi-*"]
+matches = [{ check = "lead length", parts = ["camera ribbon"] }]
+
+[[fault]]
+id = "drawer-wires"
+what = "The cell holder's wires have no way past the drawer's end wall."
+guns = ["modular *_aa_*", "modular *_aaa_*", "modular *_18650_*"]
+matches = [{ check = "wires", parts = ["the holder's * wire", "drawer-*"] }]
+
+[[fault]]
+id = "loose-contacts"
+what = "Nothing holds the battery contacts in their pockets: they slide out by 2 mm."
+guns = ["modular *"]
+matches = [
+    { check = "held", parts = ["spring contact *"] },
+    { check = "held", parts = ["flat contact *"] },
+]
+
+[[fault]]
+id = "loose-cell-holder"
+what = "Nothing stops the cell holder from sliding sideways in its drawer."
+guns = ["modular *_aaa_*", "modular *_18650_*"]
+matches = [{ check = "held", parts = ["cell holder"] }]
+
+[[fault]]
+id = "cable-clamp-loose"
+what = "The cable clamp does not grip a 4 mm cable: its gap is fixed at 5 mm."
+guns = ["modular pi-*"]
+matches = [{ check = "held", parts = ["a USB cable in the clamp"] }]
+
+[[fault]]
+id = "charging-port-deep"
+what = "The 18650 drawer's charging port is 7 mm deep in a hole too small for a USB-C plug's body."
+guns = ["modular *_18650_*"]
+matches = [{ check = "reach", parts = ["the charging port"] }]
+
+[[fault]]
+id = "test-pins-hidden"
+what = "The 5 V and GND test pins point to the middle of the gun: no probe reaches them in the finished gun."
+guns = ["modular *"]
+matches = [{ check = "reach", parts = ["the test pins"] }]
+
+[[fault]]
+id = "bolts-stick-out"
+what = "The through-bolts end about 7 mm outside the right-hand covers, where the hand is."
+guns = ["modular *"]
+matches = [{ check = "room", parts = ["the hand, outside the right covers", "*"] }]
+
+# -- the print -------------------------------------------------------------------------
+
+[[fault]]
+id = "print-overhangs"
+what = "Several printed parts have shelves held at one end or tubes that start in mid-air, so they print badly without supports."
+guns = ["modular *"]
+matches = [{ check = "printing", parts = ["*", "overhang"] }]
+
+[[fault]]
+id = "print-thin-walls"
+what = "Several printed parts have walls thinner than one line of plastic, which a slicer leaves out."
+guns = ["modular *"]
+matches = [{ check = "printing", parts = ["*", "thin"] }]
+
+[[fault]]
+id = "housing-skin"
+what = "A 0.01 mm skin closes part of the push button's housing. A slicer leaves it out; if yours does not, cut it away before the switch goes in."
+guns = ["modular *_button-mx_*"]
+matches = [{ check = "motion", parts = ["trigger switch", "trigger-housing-button"] }]

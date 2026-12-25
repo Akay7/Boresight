@@ -240,17 +240,6 @@ def test_no_bend_is_tighter_than_four_mm():
         paths.segments([(0, 0), (3, 0), (3, -3)], L.MIN_BEND)
 
 
-@pytest.mark.parametrize("name", list(L.ROUTES))
-def test_a_groove_holds_all_its_wires_side_by_side(name):
-    """Not just one wire drawn over another: the circle round n touching
-    wires fits the groove with the clearance to spare."""
-    n = L.ROUTES[name]["wires"]
-    r = L.WIRE_D / 2
-    # n equal circles touching each other: their centres are 2r apart.
-    ring = 0.0 if n == 1 else r / math.sin(math.pi / n)
-    assert body.wire_radius(n) == pytest.approx(ring + r)
-
-
 def test_the_cable_bends_gently():
     from boresight_case.vendor import USB_CABLE_D
 
@@ -277,47 +266,15 @@ def test_a_wire_near_the_antenna_is_caught():
 # -- 6.5 putting it together -----------------------------------------------------------
 
 
-def test_every_part_goes_in_in_the_stated_order():
-    assert S.assembly_order(gun(), meshes()) == []
+def test_the_gun_can_be_built_by_its_own_steps():
+    """Its plan's checks, at the default clearance and a looser one. Their
+    planted faults are in test_buildability."""
+    from boresight_case.buildability import registry
+    from boresight_case.buildability.plans.small import case
 
-
-def test_a_side_switch_with_its_way_in_blocked_is_caught():
-    x, z = L.BUTTONS["A"]
-    m = dict(meshes())
-    lid = to_manifold(box(x - 9, x - 6, L.HALF_W - 2, L.HALF_W, z - 9, z + 9))
-    m[LEFT] = m[LEFT] + lid
-    assert ("button A",) in [p.parts for p in S.assembly_order(gun(), m)]
-
-
-def test_every_switch_fits_its_cut_out_with_room_for_solder():
-    assert S.switch_fits(gun(), meshes()) == []
-
-
-def test_a_cut_out_too_small_is_caught():
-    x, z = L.BUTTONS["A"]
-    y = L.SIDE_PLATE_Y
-    m = dict(meshes())
-    m[LEFT] = m[LEFT] + to_manifold(box(x + 6.5, x + 7.5, y - 1.5, y, z - 8, z + 8))
-    assert ("button A", LEFT) in [p.parts for p in S.everything(gun(), m)]
-
-
-def test_no_room_for_solder_is_caught():
-    x, z = L.BUTTONS["A"]
-    y = L.SIDE_PINS_Y
-    m = dict(meshes())
-    m[RIGHT] = m[RIGHT] + to_manifold(box(x - 8, x + 8, y - 2, y - 0.1, z - 8, z + 8))
-    assert [p.parts for p in S.switch_fits(gun(), m)] == [("button A", RIGHT)]
-
-
-def test_the_bundles_pass_into_the_side_switches_pockets():
-    assert S.mouths(gun(), meshes()) == []
-
-
-def test_a_mouth_that_pinches_its_wires_is_caught():
-    m = dict(meshes())
-    # The right half as it was, flat at the mouths.
-    m[RIGHT] = m[RIGHT] + to_manifold(body._mouths(Fit()))
-    assert {p.parts for p in S.mouths(gun(), m)} == {("upper",), ("between",)}
+    for clearance in (0.25, 0.35):
+        found = registry.run_all(case(Printer(clearance=clearance)))
+        assert [f.text() for f in found] == []
 
 
 def test_the_cables_glue_wells_are_open_and_inside_the_grip():
@@ -331,10 +288,10 @@ def test_a_closed_glue_well_is_caught():
 
 
 def test_the_steps_fit_the_side_switches_before_any_solder():
-    from boresight_case.small.output import ASSEMBLY_ORDER
+    from boresight_case.buildability.plans.small import STEPS
 
     first = {
-        word: next(i for i, s in enumerate(ASSEMBLY_ORDER) if word in s)
+        word: next(i for i, s in enumerate(STEPS) if word in s)
         for word in (
             "bare side switches",
             "Solder the header",

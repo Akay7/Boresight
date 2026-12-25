@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import manifold3d as m3
 import numpy as np
 
+from boresight_case.contacts import limit
 from boresight_case.geom import MAX_BRIDGE
 from boresight_case.mesh import arrays, intersection_volume
 
@@ -76,18 +77,19 @@ def interference(
     allowed: Iterable[frozenset[str]] = (),
     tolerance: float = INTERFERENCE_TOLERANCE,
 ) -> list[Problem]:
-    """Every pair of `parts` that overlaps by more than `tolerance`, except
-    the pairs in `allowed` (declared press fits)."""
+    """Every pair of `parts` that overlaps by more than `tolerance`. A pair
+    in `allowed` (a declared press fit) may go as far as `contacts` says."""
     allowed = set(allowed)
     names = list(parts)
     boxes = {n: np.array(parts[n].bounding_box()) for n in names}
     problems = []
     for i, a in enumerate(names):
         for b in names[i + 1 :]:
-            if frozenset((a, b)) in allowed or not _boxes_touch(boxes[a], boxes[b]):
+            if not _boxes_touch(boxes[a], boxes[b]):
                 continue
             overlap = intersection_volume(parts[a], parts[b])
-            if overlap > tolerance:
+            fits = frozenset((a, b)) in allowed
+            if overlap > (max(tolerance, limit(a, b)) if fits else tolerance):
                 problems.append(
                     Problem("interference", (a, b), f"overlap {overlap:.1f} mm^3")
                 )

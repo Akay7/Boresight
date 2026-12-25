@@ -11,6 +11,8 @@ from pathlib import Path
 from build123d import Location, Vector
 
 from boresight_case import drawing
+from boresight_case.buildability import registry
+from boresight_case.buildability.plans.small import STEPS, case
 from boresight_case.config import Printer
 from boresight_case.export import write_mesh
 from boresight_case.small import checks
@@ -26,64 +28,7 @@ from boresight_case.small.assembly import (
 from boresight_case.vendor import CONSUMABLES as CONSUMABLE_SPECS
 from boresight_case.vendor import VENDOR
 
-# The README gives the same steps, notes and colours; test_docs compares them.
-ASSEMBLY_ORDER = (
-    (
-        "Print the fit coupon and try a switch in its 14 mm cut-out, then print "
-        "both halves. If a switch is tight, file the cut-out: the clearance "
-        "setting does not change it."
-    ),
-    (
-        "Flash the ESP32-CAM through its header, before anything is soldered to "
-        "it. Then release GPIO0 and power it with 5 V on its 5V pin (an "
-        "adapter's 3.3 V browns out here): a new board opens its setup network, "
-        "Boresight-XXXX, by itself. Join it, enter your Wi-Fi, save, and check "
-        "that the stream shows."
-    ),
-    (
-        "Push the two bare side switches into the left half from outside until "
-        "their clips snap, and put their keycaps on. They cannot go in once "
-        "they are wired."
-    ),
-    (
-        "On the bench, cut the wires to the lengths in the wiring table. Solder "
-        "the header ends of the trigger, button A, button B and GND 1 wires, "
-        "the cable's red core to 5V and its black core to GND, and the trigger "
-        "switch's two wires (trigger and GND 3). Solder on the side of each "
-        "pin, not over its tip, and cut the cable's other cores back."
-    ),
-    (
-        "Lay the board, the trigger switch with its keycap, the cable and the "
-        "wires into the left half, propped so that it does not rock on the "
-        "keycaps. Fill the two wells round the cable in the grip with hot glue, "
-        "level with the seam: that is what holds the cable against a pull."
-    ),
-    (
-        "Solder the loose ends to the side switches' pins, which stand up out "
-        "of the open half. Button A: its own wire on one pin, GND 1 and GND 2 "
-        "on the other. Button B: its own wire on one pin, GND 2 and GND 3 on "
-        "the other. Be quick, and keep the iron off the plastic."
-    ),
-    (
-        "With the cable unplugged, check with a multimeter that IO13, IO14 and "
-        "IO15 each connect to GND only while their button is pressed. Nothing "
-        "else tests the two side buttons."
-    ),
-    (
-        "Close the halves dry on their pegs, plug the cable in, and check the "
-        "stream and the trigger. Then unplug it, hold the trigger, plug it in "
-        "and keep holding for 5 seconds: the Boresight-XXXX network must "
-        "appear. That is the only way back into a sealed gun."
-    ),
-    (
-        "Open the halves and glue the seam faces only, with 2-part epoxy: stay "
-        "2 mm from the board and switch pockets, and run a thin line 1 mm from "
-        "the wire and cable grooves. Close them on the pegs and clamp or tape "
-        "them until the glue has cured. Tape round the grip gives small hands a "
-        "better hold."
-    ),
-)
-
+# The README gives the same notes and colours; test_docs compares them.
 NOTES = (
     (
         "The two spare buttons do nothing until a firmware change gives them "
@@ -156,7 +101,7 @@ def markdown(gun: SmallGun) -> str:
     out += [""]
     out += [f"Plus: {CONSUMABLE_SPECS[c]}." for c in CONSUMABLES]
     out += ["", "## Assembly order", ""]
-    out += [f"{i}. {step}" for i, step in enumerate(ASSEMBLY_ORDER, 1)]
+    out += [f"{i}. {step}" for i, step in enumerate(STEPS, 1)]
     out += ["", "## Notes", ""]
     out += [f"- {n}" for n in NOTES]
     return "\n".join(out) + "\n"
@@ -220,7 +165,7 @@ def exploded_svg(gun: SmallGun) -> str:
 def build_small(printer: Printer, out: Path) -> Path:
     """Build the small gun into `out`, after every check passes."""
     gun = build(printer)
-    problems = checks.everything(gun)
+    problems = [*checks.everything(gun), *registry.run_all(case(printer))]
     if problems:
         raise SmallGunError("; ".join(p.text() for p in problems))
     out.mkdir(parents=True, exist_ok=True)

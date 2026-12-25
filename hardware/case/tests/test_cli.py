@@ -78,3 +78,39 @@ def test_dry_run_all_lists_the_small_gun(capsys):
     assert main(["build", "--all", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "small-esp32-cam:" in out and "small-left" in out and "small-right" in out
+
+
+def test_check_passes_a_clean_gun(capsys):
+    assert main(["check", "--small"]) == 0
+    out = capsys.readouterr().out
+    assert "small-esp32-cam: no problems found" in out
+    assert "Not checked:" in out and "REVIEW.md" in out
+
+
+def test_check_marks_known_faults_and_fails_on_new_ones(tmp_path, capsys, monkeypatch):
+    from boresight_case.buildability import known
+
+    f = tmp_path / "gun.toml"
+    f.write_text('[build]\npower = "usb"\n')
+    assert main(["check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "problems: 0 new" in out
+    assert "step 5: hub screw 1" in out and "[known: hub-screws]" in out
+
+    listed = known.known()
+    monkeypatch.setattr(
+        known, "known", lambda: tuple(k for k in listed if k.id != "hub-screws")
+    )
+    assert main(["check", str(f)]) == 1
+    out = capsys.readouterr().out
+    assert "problems: 2 new" in out and "[known: hub-screws]" not in out
+
+
+def test_build_prints_the_known_faults(tmp_path, capsys):
+    f = tmp_path / "gun.toml"
+    f.write_text('[build]\nboard = "esp32-cam"\n')
+    assert main(["build", str(f), "--out", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "DO NOT BUILD YET" in out and "[can damage hardware]" in out
+    assert "the hub's board by 3 mm" in out
+    assert "charging port" not in out  # another drawer's
