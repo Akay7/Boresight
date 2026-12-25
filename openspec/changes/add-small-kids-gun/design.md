@@ -343,9 +343,11 @@ short:
 - **Brownouts:** a long, thin USB cable can let the ESP32-CAM reset when
   Wi-Fi transmits.
   → The parts list asks for a cable with 24 AWG or heavier power cores, no
-  longer than 2 m, and a decent power bank. If brownouts still happen, a
-  capacitor would be a follow-up and an extra part, so that's the user's
-  call.
+  longer than 2 m, and a decent power bank. A 470-1000 uF capacitor sits
+  across the board's 5V and GND pins (the user's call, 2026-12-25). It lies
+  crosswise in a pocket behind the wiring bay, across the seam, where its
+  own legs reach both pins; the three-wire groove dips under it. A lip
+  narrower than the can stops it from following its legs into the bay.
 - **Not repairable once glued.**
   → The dry test comes before the glue. A new pair of halves is about 90 g
   and 3 hours of printing, and the bought parts survive only if you cut

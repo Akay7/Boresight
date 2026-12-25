@@ -161,6 +161,16 @@ NOSE_FRONT_X = 14.0
 # sides stop short of the board's edges, which rest on lips behind them.
 BAY = (-14.0, BOARD_BACK_X, 12.95, -26.5, -2.5)  # x0, x1, half-width, z0, z1
 
+# The capacitor across the board's 5V and GND, in a pocket behind the bay:
+# it lies crosswise, partly in each half, its legs toward the right one,
+# where those two pins are.
+CAP_D, CAP_L = 8.0, 13.0
+CAP_X, CAP_Z = -19.75, -6.75  # its axis
+CAP_Y0 = -8.0  # the end its legs leave from: near the pins, so they reach
+CAP_LEG_D = 0.6  # datasheet: 0.6 mm legs on an 8 mm can
+CAP_LEG = 1.75  # each leg from the axis: 3.5 mm between them
+CAP_LEG_ROOM = 3.5  # beyond the can, for its legs to turn to the bay
+
 # -- the trigger -----------------------------------------------------------------------
 
 KEY_Z = -36.0  # the switch's and keycap's axis
@@ -207,7 +217,8 @@ SLACK = 10.0  # added to each wire's path when cut
 # under button A to the trigger switch, and from button B's pocket down to
 # the trigger switch.
 ROUTES = {
-    "upper": {"path": [(-14.0, -13.0), (-30.45, -13.0)], "wires": 3},
+    # It dips at the bay, to pass under the capacitor.
+    "upper": {"path": [(-14.0, -16.5), (-25.5, -13.0), (-30.45, -13.0)], "wires": 3},
     "between": {"path": [(-49.55, -13.0), (-52.95, -13.0)], "wires": 2},
     "lower": {"path": [(-14.0, -23.5), (-50.5, -23.5), (-54.0, -27.7)], "wires": 1},
     "gnd-3": {"path": [(-53.9, -19.5), (-56.0, -27.7)], "wires": 1},
@@ -241,6 +252,8 @@ PINS = {
     "GND 1": (-1, 4),  # GND
     "cable 5V": (+1, 1),  # 5V
     "cable GND": (+1, 2),  # GND
+    "capacitor +": (+1, 1),  # 5V
+    "capacitor -": (+1, 2),  # GND
 }
 
 # -- decoration: lines cut into the outer faces ----------------------------------------

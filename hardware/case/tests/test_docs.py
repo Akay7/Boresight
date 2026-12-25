@@ -277,7 +277,10 @@ def test_the_small_guns_setup_hold_is_the_firmwares():
 
     setup = (REPO / "firmware/boresight-cam/main/setup.c").read_text()
     ms = int(re.search(r"#define HOLD_MS (\d+)u", setup).group(1))
-    assert f"holding for {ms // 1000} seconds" in " ".join(STEPS)
+    said = int(re.search(r"network appears, about (\d+) seconds", " ".join(STEPS))[1])
+    # The firmware counts from when it has started, and then scans for
+    # networks before it opens its own: someone who counts needs longer.
+    assert ms / 1000 + 3 <= said <= ms / 1000 + 10
 
 
 def test_the_modular_guns_steps_are_the_plans():

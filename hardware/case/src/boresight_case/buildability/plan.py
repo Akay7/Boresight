@@ -188,6 +188,8 @@ class Lead:
     ways: tuple[str, ...] = ()  # what each way carries, as its table says
     # Where its extra length goes in the finished gun: x0, x1, y0, ...
     stow: tuple[float, ...] = ()
+    # The length of its way through the finished gun; 0 if it has none set.
+    path: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -223,6 +225,26 @@ class Pad:
 
 
 @dataclass(frozen=True)
+class Terminal:
+    """A pin that leads are joined to: where it is, on which part, and the
+    net printed beside it ("" for a switch's, which has none)."""
+
+    part: str
+    name: str
+    at: Vec
+    net: str = ""
+
+
+@dataclass(frozen=True)
+class Glue:
+    """What a `Fill` needs: the parts that must be in the gun before it,
+    and whether anything may come after it."""
+
+    after: tuple[str, ...]
+    last: bool = False
+
+
+@dataclass(frozen=True)
 class Subject:
     """One gun, as the checks see it."""
 
@@ -238,6 +260,13 @@ class Subject:
     passages: tuple[Passage, ...] = ()
     held: tuple[Held, ...] = ()
     pads: tuple[Pad, ...] = ()
+    # The pins of the parts that leads are soldered to by hand.
+    terminals: tuple[Terminal, ...] = ()
+    # Each glue the steps use, by its `Fill`'s name.
+    glues: Mapping[str, Glue] = field(default_factory=dict)
+    # Each test the steps must make (a `Touch`'s name), with the leads whose
+    # joints it tests.
+    tests: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     # Spaces that must stay clear in the finished gun, by what they are for.
     rooms: Mapping[str, m3.Manifold] = field(default_factory=dict)
     # Printed parts, in their print orientation.
@@ -347,17 +376,22 @@ def complete(plan: Plan, subject: Subject) -> list[Finding]:
     parts: Counter = Counter()
     laid: Counter = Counter()
     joined: Counter = Counter()
-    for _, action in plan.actions():
+    out = []
+    state = State()
+    for n, action, state in walk(plan, subject):
         match action:
             case Place():
                 parts.update(w for w in action.what if not w.startswith("@"))
+                for w in action.what:
+                    if w.startswith("@") and not state.members(w[1:]):
+                        detail = "is placed with nothing in it"
+                        out.append(Finding("complete", (w,), detail, plan.name, n))
             case Drive():
                 parts.update((action.screw, *action.also))
             case Lay():
                 laid.update(action.leads)
             case Join():
                 joined[(action.lead, action.end)] += 1
-    out = []
 
     def compare(kind: str, want, have: Counter, name=str) -> None:
         for w in want:
@@ -369,6 +403,11 @@ def complete(plan: Plan, subject: Subject) -> list[Finding]:
 
     if not plan.finished:
         compare("placed", subject.parts, parts)
+        # `walk` has done the last action by now.
+        for part in subject.parts:
+            if parts[part] == 1 and state.group.get(part, GUN) != GUN:
+                detail = f"never leaves {state.group[part]!r} for the gun"
+                out.append(Finding("complete", (part,), detail, plan.name))
         compare("laid", subject.leads, laid)
         ends = [(n, e) for n in subject.leads for e in (0, 1)]
 

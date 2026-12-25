@@ -14,6 +14,7 @@ The small gun SHALL contain exactly:
 - one plate-mount MX switch with a standard 1u keycap as the trigger;
 - two more plate-mount MX switches, each with a standard 1u keycap, as spare buttons;
 - a USB power cable;
+- a 470-1000 uF capacitor across the board's supply;
 - wire, glue, hot glue, and optionally tape.
 
 It SHALL have no battery, regulator, hub board, power switch, plug or socket.
@@ -21,7 +22,8 @@ It SHALL have no battery, regulator, hub board, power switch, plug or socket.
 #### Scenario: The parts list
 - **WHEN** the small gun is built
 - **THEN** its parts list names the two printed halves and, to buy, only
-  the board, three MX switches with their keycaps and the cable, plus
+  the board, three MX switches with their keycaps, the cable and the
+  capacitor, plus
   wire, glue and tape as consumables
 
 #### Scenario: A part outside the list
@@ -91,7 +93,8 @@ Once the halves are closed, each of the following SHALL sit in pockets that hold
 - the board;
 - the trigger switch;
 - the two spare buttons' switches;
-- the cable.
+- the cable;
+- the capacitor.
 
 Each SHALL be able to move no more than the clearance setting, with no glue on the board or a switch. A switch's own mounting clips may grip its cut-out.
 
@@ -159,14 +162,20 @@ The parts list SHALL give the assembly order, and every part SHALL be able to go
 The wiring SHALL be:
 - the trigger between IO13 and GND;
 - the spare buttons between IO14 and GND, and between IO15 and GND;
-- the cable's 5 V and GND cores on the board's 5V and GND pins.
+- the cable's 5 V and GND cores on the board's 5V and GND pins;
+- the capacitor across the same two pins, its negative leg on GND.
 
 No other pin SHALL be wired. Every wire SHALL solder to the header pins at the board's camera end, away from the antenna.
 
 #### Scenario: The wiring table
 - **WHEN** the small gun's parts list is produced
-- **THEN** its wiring table gives each wire's two ends, its pin and its
+- **THEN** its wiring table gives each wire's and each capacitor leg's two ends, its pin and its
   cut length, and only IO13, IO14, IO15, 5V and GND appear
+
+#### Scenario: The capacitor's polarity
+- **WHEN** a builder reads the step that solders the capacitor
+- **THEN** it says which leg goes to GND and which to 5V, and has the
+  cable's polarity measured first
 
 #### Scenario: Setup mode still opens
 - **WHEN** a built small gun is powered with the trigger held down
@@ -196,6 +205,7 @@ the top and the antenna at the bottom.
 ### Requirement: Metal stays clear of the antenna
 No metal part SHALL be within 10 mm of the ESP32-CAM's antenna:
 - the three switches;
+- the capacitor;
 - any wire or the cable.
 
 #### Scenario: The antenna zone

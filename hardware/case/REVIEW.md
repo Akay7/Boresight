@@ -16,7 +16,9 @@ about the check.
 
 | Check | It finds |
 | --- | --- |
-| `complete` | a part, lead or lead's end that no step uses, or two do |
+| `complete` | a part, lead or lead's end that no step uses, or two do, or a part left on the bench |
+| `order` | glue before its parts are in or before the last test, a test left out or made too early, a wire soldered before it is laid in |
+| `joints` | a wire on the wrong pin, on no pin, or two different ones on one pin; a switch turned round |
 | `motion` | a part that hits another on its way in, or where it sits |
 | `clips` | clips that catch on nothing |
 | `held` | a part the finished gun does not hold |
@@ -24,20 +26,27 @@ about the check.
 | `reach` | a joint, screw, pin or port that no tool or finger gets to |
 | `room` | something in a space that must stay clear |
 | `pads` | a part whose pins miss the board it is soldered to |
-| `lead length` | a lead too short at the moment it is connected |
+| `lead length` | a lead too short at the moment it is connected, or for its way through the gun |
 | `stow` | a lead with no room for its extra length |
 | `laying` | a wire with no open way into its groove |
 | `wires` | a groove, mouth or gap too narrow for its wires |
-| `printing` | undersides over air, and walls too thin to print |
+| `printing` | undersides over air, and walls, floors and roofs too thin to print |
 | `over-voltage` | a pin or part given more than it takes, in use or in a bench test |
 | `back-feed` | a supply that feeds another |
 | `short` | a supply joined to ground |
-| `overload` | a part that carries more than its rating |
-| `unsupplied` | a part whose supply no wire brings |
+| `overload` | a part or a supply that carries more than its rating |
+| `unsupplied` | a part whose supply no wire brings, or whose supply is too low after its cable |
+| `returns` | a board or a switch with no way back to ground |
 | `fuse` | cells that reach a bare contact or a switch with no fuse |
 | `polarity` | a battery contact or pad with no word on which pole it is |
-| `ways` | a lead's table that disagrees with the netlist |
+| `ways` | a lead's table that disagrees with the netlist, or a lead only one of them has |
 | `limits` | a limit with no source |
+
+For the small gun, `check --small` also runs the checks of its own shape
+(`small/checks.py`): what rattles, the trigger's and buttons' travel, the
+view, the antenna, the wires in their grooves, and a hole or a thin place
+in the outside (`shell`). Its plan gives `held`, `pads` and `stow` nothing
+to look at, and `order` and `joints` get nothing from the modular gun's.
 
 They trust what they are given: sizes in `vendor.py`, limits in `nets.py`,
 the tools in `buildability/reach.py`, and the paths in
@@ -52,6 +61,10 @@ who has never seen the gun.
   part that is and which way round it goes?
 - [ ] Is anything needed that no step mentions: a tool, a cut length,
   stripping a wire, a test before the gun is closed?
+- [ ] Joints made on the open bench are not checked for reach. Can an iron
+  get to each without touching the pin beside it?
+- [ ] Does a step say to do something, and only later what to check before
+  it?
 - [ ] Could a step be read in two ways? What happens to someone who reads
   it the wrong way?
 - [ ] Does the parts list hold everything the steps use, and nothing they
@@ -76,6 +89,8 @@ who has never seen the gun.
 - [ ] Which pins does the chip read at power-on, and can a held button or a
   driver change them?
 - [ ] What happens if a wire comes off and touches its neighbour?
+- [ ] What does the firmware do when the power dips in the middle of a
+  game? The netlist knows no timing.
 
 ## 3. Claims against the model
 
@@ -83,7 +98,10 @@ who has never seen the gun.
   text, and measure it on the model or in the code.
 - [ ] Try each setting the text names on the software that reads it.
 - [ ] Are the listed sizes in `vendor.py` those of a part you can buy
-  today? Compare two shops.
+  today? Compare two shops. The camera's body, a USB cable's jacket and a
+  keycap's height differ most.
+- [ ] Does the coupon print each fit the way the gun prints it, or lying
+  another way?
 - [ ] Look at each known fault in `buildability/known_faults.toml`: is it
   said plainly enough, and is it still the whole of it?
 
@@ -94,6 +112,8 @@ who has never seen the gun.
 - [ ] Does each planted fault in `buildability/faults.py` still look like a
   mistake someone could make?
 - [ ] Is a tool or a path described more kindly than a real hand allows?
+- [ ] Does a check take its limit from the same number it checks? Shrink
+  that number, and see whether the check shrinks with it.
 - [ ] Is a step's path the way a person would go, or one that happens to
   be clear?
 

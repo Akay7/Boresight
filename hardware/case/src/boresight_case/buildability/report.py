@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from multiprocessing import get_context
 
 from boresight_case.buildability import registry
@@ -59,9 +59,16 @@ def modular(cfg: Config, covers: bool = True) -> Report:
 
 
 def small(printer: Printer) -> Report:
+    """Its plan's checks, and those of its own shape that a build runs."""
     from boresight_case.buildability.plans.small import case
+    from boresight_case.small.assembly import build
+    from boresight_case.small.checks import everything
 
-    return _report(case(printer))
+    report = _report(case(printer))
+    shape = tuple(
+        Finding(p.check, tuple(p.parts), p.detail) for p in everything(build(printer))
+    )
+    return replace(report, new=(*report.new, *shape))
 
 
 def many(

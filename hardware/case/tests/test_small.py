@@ -108,6 +108,26 @@ def test_a_part_in_the_view_is_caught():
     assert S.view(gun(), m) != []
 
 
+def test_the_outside_is_closed_but_for_its_openings():
+    assert S.shell(gun(), meshes()) == []
+    assert S.shell(gun(0.35), meshes(0.35)) == []
+
+
+@pytest.mark.parametrize(
+    ("half", "cut"),
+    (
+        (LEFT, (-1, 1, 12, 20, -20, -16)),  # a hole through the side
+        (LEFT, (-10, 0, 12, 16.2, -24, -10)),  # 0.3 mm left of the side
+        (RIGHT, (-70, -60, -6, 0, -70, -60)),  # the grip's front opened
+        (LEFT, (-22, -16, 1, 5, -6, -0.4)),  # 0.4 mm over the capacitor
+    ),
+)
+def test_a_hole_or_a_thin_place_in_the_outside_is_caught(half, cut):
+    m = dict(meshes())
+    m[half] = m[half] - to_manifold(box(*cut))
+    assert [p.parts for p in S.shell(gun(), m)] == [(half,)]
+
+
 # -- 2.3 the trigger -------------------------------------------------------------------
 
 
@@ -202,6 +222,7 @@ def test_raising_the_clearance_opens_every_fit_and_every_check_passes():
         (body.side_pockets, "X"),
         (body.side_wells, "X"),
         (body._peg_holes, "Z"),
+        (body.capacitor_pocket, "Y"),
     ):
         a, b = cut(tight).bounding_box().size, cut(loose).bounding_box().size
         assert getattr(b, axis) - getattr(a, axis) == pytest.approx(0.2, abs=1e-3), cut
@@ -263,6 +284,83 @@ def test_a_wire_near_the_antenna_is_caught():
     assert S.antenna(gun(), m) != []
 
 
+def test_the_wiring_table_says_which_ground_pin():
+    from boresight_case.small.output import csv_text, wiring_table
+
+    rows = {r.split(" | ")[0].strip("| "): r for r in wiring_table(gun())[2:]}
+    assert "GND beside IO0" in rows["GND 1"]
+    for name in ("cable GND", "capacitor -"):
+        assert "GND beside 5V" in rows[name]
+    assert not any("GND beside U0T" in r for r in rows.values())
+    assert "GND beside IO0" in csv_text(gun())
+
+
+def test_a_wire_moved_to_another_pin_changes_the_table(monkeypatch):
+    """The table's pin is the one the model solders to."""
+    from boresight_case.small import assembly
+
+    swapped = {**L.PINS, "trigger": L.PINS["button B"], "button B": L.PINS["trigger"]}
+    monkeypatch.setattr(L, "PINS", swapped)
+    pins = {w.name: w.pin for w in assembly.wires(Fit())}
+    assert pins["trigger"] == "IO15" and pins["button B"] == "IO13"
+
+
+def test_the_steps_give_the_cables_cores_their_lengths():
+    from boresight_case.buildability.plans.small import STEPS
+
+    cut = {w.name: w.cut for w in gun().wires}
+    text = " ".join(STEPS)
+    assert f"strip {cut['cable 5V']} mm of its jacket" in text
+    assert f"cut the black core to {cut['cable GND']} mm" in text
+
+
+# -- 7.1 the capacitor -----------------------------------------------------------------
+
+
+def test_the_capacitor_cannot_move_and_a_pocket_too_long_is_caught():
+    def loose(m):
+        return [p for p in S.rattle(gun(), m) if p.parts[0] == "capacitor"]
+
+    assert loose(meshes()) == []
+    m = dict(meshes())
+    cut = to_manifold(box(L.CAP_X - 4.2, L.CAP_X + 4.2, 0, 9, -10.9, -2.6))
+    m[LEFT] = m[LEFT] - cut
+    assert loose(m) != []
+
+
+def test_the_capacitors_legs_reach_their_pins_and_are_not_cut_too_long():
+    legs = {w.name: w for w in gun().wires if w.name.startswith("capacitor")}
+    assert {n: w.pin for n, w in legs.items()} == {
+        "capacitor +": "5V",
+        "capacitor -": "GND",
+    }
+    for name, w in legs.items():
+        cable = next(c for c in gun().wires if c.name == f"cable {w.pin}")
+        assert w.route[-1] == cable.route[-1], name
+        # The parts list asks for legs of 15 mm or more: some is left to hold.
+        assert w.length + 0.5 <= 15 and w.cut <= 15, name
+
+
+def test_the_capacitors_pocket_leaves_walls_round_it():
+    for clearance in (0.25, 0.35):
+        fit = Fit(clearance=clearance)
+        pocket = to_manifold(body.capacitor_pocket(fit))
+        path = L.ROUTES["upper"]["path"]
+        r = body.wire_radius(L.ROUTES["upper"]["wires"]) + clearance
+        groove = to_manifold(paths.groove(path, r, L.MIN_BEND))
+        assert pocket.min_gap(groove, 5.0) >= 1.2
+        assert -pocket.bounding_box()[5] >= 2.0  # the top strap is at z = 0
+
+
+def test_the_steps_say_which_way_round_the_capacitor_goes():
+    from boresight_case.buildability.plans.small import STEPS
+
+    step = next(s for s in STEPS if "capacitor's legs" in s)
+    assert "beside its stripe to GND and the other to 5V" in step
+    # A cable whose colours lie would put it in backwards.
+    assert step.index("red is +5 V") < step.index("capacitor's legs")
+
+
 # -- 6.5 putting it together -----------------------------------------------------------
 
 
@@ -296,7 +394,7 @@ def test_the_steps_fit_the_side_switches_before_any_solder():
             "bare side switches",
             "Solder the header",
             "multimeter",
-            "glue the",
+            "Glue the seam faces",
         )
     }
     assert list(first.values()) == sorted(first.values())
@@ -337,6 +435,7 @@ def test_the_parts_list_names_only_the_specs_parts():
         "mx-switch",
         "keycap-1u",
         "usb-cable",
+        "capacitor",
     }
     assert "`small-left`" in text and "`small-right`" in text
     for consumable in ("silicone wire", "glue", "tape"):
@@ -358,9 +457,10 @@ def test_the_wiring_table_gives_every_wires_ends_pin_and_cut_length():
     from boresight_case.small.output import wiring_table
 
     rows = wiring_table(gun())[2:]
-    assert len(rows) == len(gun().wires) == 8
+    assert len(rows) == len(gun().wires) == 10
     for w, row in zip(gun().wires, rows, strict=True):
-        assert w.cut % 5 == 0 and w.length + L.SLACK <= w.cut < w.length + L.SLACK + 5
+        need = w.length + w.slack
+        assert w.cut % 5 == 0 and need <= w.cut < need + 5
         assert f"| {w.name} | {w.start} | {w.end} |" in row and f"{w.cut} mm" in row
 
 

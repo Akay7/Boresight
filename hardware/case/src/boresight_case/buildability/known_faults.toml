@@ -199,6 +199,12 @@ guns = ["modular *"]
 matches = [{ check = "printing", parts = ["*", "thin"] }]
 
 [[fault]]
+id = "nose-floor"
+what = "One pocket in the ESP32-CAM's nose has a floor only 0.25 mm thick, which prints as one layer and tears."
+guns = ["modular esp32-cam_*"]
+matches = [{ check = "printing", parts = ["nose-esp32-cam", "skin"] }]
+
+[[fault]]
 id = "housing-skin"
 what = "A 0.01 mm skin closes part of the push button's housing. A slicer leaves it out; if yours does not, cut it away before the switch goes in."
 guns = ["modular *_button-mx_*"]

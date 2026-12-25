@@ -212,8 +212,10 @@ def _run(args: argparse.Namespace) -> int:
             print("\n".join(_describe(cfg) for cfg in configs))
             if args.all:
                 print(_describe_small())
+                print("coupon: the fit coupon")
             return 0
         from boresight_case import export
+        from boresight_case.coupon import build_coupon
 
         if args.all:
             # Every configuration shares most of its parts: one library.
@@ -222,6 +224,8 @@ def _run(args: argparse.Namespace) -> int:
             )
             print(f"parts library -> {out}")
             print(f"built small gun -> {_build_small(configs[0].printer, args.out)}")
+            # Every gun's first step prints it.
+            print(f"built coupon -> {build_coupon(configs[0].printer, args.out)}")
             _print_faults([cfg.name for cfg in configs])
             return 0
         for cfg in configs:

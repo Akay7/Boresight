@@ -2,8 +2,8 @@
 them, and each part's limits.
 
 Worst-case DC only. For each way a gun can be used (`Use`), every net gets
-the highest voltage that can reach it, and every part the current drawn
-through it. It is not a circuit simulator: it knows no timing and no
+the highest and the lowest voltage that can reach it, and every part the
+current drawn through it. It is not a circuit simulator: it knows no timing and no
 resistor values beyond "this one limits the current".
 
 Every limit names its source: a "datasheet", a distributor's "listing", or
@@ -30,6 +30,7 @@ class Supply:
     volts: tuple[float, float]  # empty or loaded, and full
     source: str
     cells: bool = False  # it must be fused, and never fed
+    amps: float = math.inf  # the most it gives
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class Link:
     kind: str = "wire"  # wire, switch, fuse, diode, resistor
     amps: float = math.inf  # its rating
     source: str = ""
+    ohms: float = 0.0  # there and back, for a cable long enough to matter
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,8 @@ class Netlist:
     uses: tuple[Use, ...] = ()
     # Nets bare where metal can touch them, with what can bridge them.
     bare: tuple[str, ...] = ()
+    # (what, net): each needs a way back to ground with every switch closed.
+    returns: tuple[tuple[str, str], ...] = ()
     # What each lead carries, way by way, as its table says it.
     leads: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
@@ -118,7 +122,7 @@ class Netlist:
         for part in (*self.supplies, *self.regulators, *self.loads, *self.pins):
             yield part.name, part.source
         for link in self.links:
-            if link.amps < math.inf:
+            if link.amps < math.inf or link.ohms:
                 yield link.name, link.source
 
 
@@ -290,6 +294,18 @@ def overload(case: Case) -> list[Finding]:
         return []
     out = []
     for live, what, _ in _uses(case):
+        for s in live.supplies():
+            # As if it fed the gun through a link of its own.
+            behind = replace(s, net=f"{s.name}, inside")
+            outlet = Link(f"{s.name}, outlet", behind.net, s.net)
+            n = live.n.changed(
+                supplies=tuple(behind if o is s else o for o in live.n.supplies),
+                links=(*live.n.links, outlet),
+            )
+            amps = drawn(replace(live, n=n), outlet)
+            if amps > s.amps + 0.005:
+                detail = f"has to give {amps:.1f} A, rated {s.amps:g}: {what}"
+                out.append(Finding("overload", (s.name,), detail))
         rated = [k for k in live.links() if k.amps < math.inf]
         for part in (*rated, *live.n.regulators):
             amps = drawn(live, part)
@@ -299,19 +315,39 @@ def overload(case: Case) -> list[Finding]:
     return _once(out)
 
 
+def _lowest(live: _Live, load: Load) -> float:
+    """The lowest voltage a load gets in one use: 0 if none reaches it."""
+    volts = reached(live, live.supplies(), high=False).get(load.net, 0.0)
+    for k in live.links():
+        if k.ohms and load.net not in reached(live, live.supplies(), without=k.name):
+            volts -= drawn(live, k) * k.ohms
+    return volts
+
+
 @check("unsupplied")
 def unsupplied(case: Case) -> list[Finding]:
-    """Everything that needs a supply gets enough of one in some use."""
+    """Everything that needs a supply gets one in some use, and enough in
+    each use that brings it one: with the supply at its lowest, and what
+    its cable loses taken off."""
     if case.netlist is None:
         return []
     out = []
-    lives = [_Live(case.netlist, use) for use in case.netlist.uses]
     for load in case.netlist.loads:
-        best = max(
-            (reached(v, v.supplies()).get(load.net, 0.0) for v in lives), default=0.0
-        )
-        if best < load.volts[0]:
-            detail = f"needs {load.volts[0]:g} V and gets {best:.1f} in every use"
+        got = [
+            (_lowest(live, load), use.name)
+            for use in case.netlist.uses
+            if load.net in reached(live := _Live(case.netlist, use), live.supplies())
+        ]
+        if not got:
+            detail = f"needs {load.volts[0]:g} V and gets none in any use"
+            out.append(Finding("unsupplied", (load.name,), detail))
+            continue
+        worst, what = min(got)
+        if worst < load.volts[0] - 0.005:
+            detail = (
+                f"needs {load.volts[0]:g} V and gets {worst:.2f} with its supply at "
+                f"its lowest: {what}"
+            )
             out.append(Finding("unsupplied", (load.name,), detail))
     return out
 
@@ -353,10 +389,15 @@ def polarity(case: Case) -> list[Finding]:
 
 @check("ways")
 def ways(case: Case) -> list[Finding]:
-    """Each lead carries, way by way, what the netlist says."""
+    """Each lead carries, way by way, what the netlist says, and the gun has
+    every lead the netlist has."""
     if case.netlist is None:
         return []
-    out = []
+    out = [
+        Finding("ways", (name,), "is in the netlist and not in the gun")
+        for name in case.netlist.leads
+        if name not in case.subject.leads
+    ]
     for name, lead in case.subject.leads.items():
         if lead.flat:
             continue  # bought whole, with both its ends
@@ -371,6 +412,23 @@ def ways(case: Case) -> list[Finding]:
             ]
             out.append(Finding("ways", (name,), f"carries {'; '.join(wrong)}"))
     return out
+
+
+@check("returns")
+def returns(case: Case) -> list[Finding]:
+    """Everything has a way back to ground: a switch or a board whose
+    ground wire is missing does nothing."""
+    if case.netlist is None:
+        return []
+    links = [k for k in case.netlist.links if k.kind != "diode"]
+    joined = {GND}
+    for _ in links:
+        joined |= {n for k in links for n in (k.a, k.b) if {k.a, k.b} & joined}
+    return [
+        Finding("returns", (what,), f"has no way back to ground from {net}")
+        for what, net in case.netlist.returns
+        if net not in joined
+    ]
 
 
 @check("limits")

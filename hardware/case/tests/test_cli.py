@@ -78,6 +78,18 @@ def test_dry_run_all_lists_the_small_gun(capsys):
     assert main(["build", "--all", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "small-esp32-cam:" in out and "small-left" in out and "small-right" in out
+    assert "coupon:" in out  # step 1 of every gun needs it
+
+
+def test_check_small_runs_the_checks_of_its_shape_too(capsys, monkeypatch):
+    from boresight_case.checks import Problem
+    from boresight_case.small import checks
+
+    broken = Problem("travel", ("keycap",), "its travel runs into the body")
+    monkeypatch.setattr(checks, "everything", lambda gun: [broken])
+    assert main(["check", "--small"]) == 1
+    out = capsys.readouterr().out
+    assert "1 new" in out and "travel: keycap: its travel" in out
 
 
 def test_check_passes_a_clean_gun(capsys):

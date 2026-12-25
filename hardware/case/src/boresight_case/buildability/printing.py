@@ -9,7 +9,7 @@ takes any narrow flat underside for a bridge.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 import manifold3d as m3
@@ -23,6 +23,7 @@ LAYER = 0.2
 NOZZLE = 0.4
 MAX_LEDGE = 1.5  # a short overhang off a wall, as the small gun's spec has it
 SLOPE = 0.05  # a layer may reach this far past 45 degrees
+MIN_SKIN = 3  # layers: a floor or a roof of fewer has holes, or tears
 _ROUND = m3.JoinType.Round
 
 
@@ -103,30 +104,50 @@ def thin(layer: m3.CrossSection) -> list[m3.CrossSection]:
     return [c for c in (layer - opened).decompose() if c.area() > 0.25]
 
 
+def skin(layers: Sequence[m3.CrossSection]) -> list[m3.CrossSection]:
+    """Where plastic that starts in the second of these layers is gone by
+    the last: a floor or a roof too thin to hold. The edge of a slope does
+    not count: it is no wider than the layers are high."""
+    before, first, *rest = layers
+    starts = first - before
+    lasts = starts
+    for layer in rest:
+        lasts = lasts ^ layer
+    wide = 0.5 * LAYER * len(rest) + NOZZLE
+    opened = (starts - lasts).offset(-wide, _ROUND).offset(wide, _ROUND)
+    return [c for c in opened.decompose() if c.area() > 1.0]
+
+
 @lru_cache(maxsize=256)
 def _inspect(key: int, part: m3.Manifold) -> tuple[tuple[float, ...], ...]:
     """(kind, height, size, x, y) of each fault, one for each run of
-    layers: kind 0 hangs, 1 is thin."""
+    layers: kind 0 hangs, 1 is thin, 2 is a skin."""
     z0, z1 = part.bounding_box()[2], part.bounding_box()[5]
-    below = part.slice(z0 + LAYER / 2)
+    heights = [float(z) for z in np.arange(z0 + LAYER / 2, z1 - 0.01, LAYER)]
+    layers = [part.slice(z) for z in heights]
     out: list[tuple[float, ...]] = []
-    last_hang, last_thin = -9.0, -9.0
-    for z in np.arange(z0 + 1.5 * LAYER, z1 - 0.01, LAYER):
-        layer = part.slice(float(z))
-        for piece, reach in hanging(layer, below):
+    last = [-9.0, -9.0, -9.0]
+
+    def found(kind: int, z: float, size: float, piece: m3.CrossSection) -> None:
+        if z - last[kind] > 1.0:
             x0, y0, x1, y1 = piece.bounds()
-            if z - last_hang > 1.0:
-                out.append((0, z - z0, reach, (x0 + x1) / 2, (y0 + y1) / 2))
-            last_hang = z
+            out.append((kind, z - z0, size, (x0 + x1) / 2, (y0 + y1) / 2))
+        last[kind] = z
+
+    none = m3.CrossSection()
+    padded = [none, *layers, *[none] * MIN_SKIN]
+    for i, (z, layer) in enumerate(zip(heights, layers, strict=True)):
+        for piece in skin(padded[i : i + 1 + MIN_SKIN]):
+            found(2, z, 0.0, piece)
+        if i == 0:
+            continue
+        for piece, reach in hanging(layer, layers[i - 1]):
+            found(0, z, reach, piece)
         narrow = thin(layer)
         if narrow:
-            if z - last_thin > 1.0:
-                c = max(narrow, key=lambda s: s.area())
-                x0, y0, x1, y1 = c.bounds()
-                run = max(x1 - x0, y1 - y0, 0.01)
-                out.append((1, z - z0, c.area() / run, (x0 + x1) / 2, (y0 + y1) / 2))
-            last_thin = z
-        below = layer
+            c = max(narrow, key=lambda s: s.area())
+            x0, y0, x1, y1 = c.bounds()
+            found(1, z, c.area() / max(x1 - x0, y1 - y0, 0.01), c)
     return tuple(out)
 
 
@@ -134,6 +155,8 @@ def _described(kind: float, height: float, size: float, x: float, y: float) -> s
     where = f"{height:.1f} mm up, at ({x:.0f}, {y:.0f}) as it lies"
     if kind == 0:
         return f"hangs {size:.1f} mm over air, held on one side at most, {where}"
+    if kind == 2:
+        return f"is a floor or a roof of fewer than {MIN_SKIN} layers, {where}"
     return f"is only about {max(size, 0.01):.2f} mm thick, {where}"
 
 
@@ -144,12 +167,12 @@ def printing(case: Case) -> list[Finding]:
     for name, part in case.subject.printed.items():
         found = _inspect(id(part), part)
         # One finding for each kind: the worst, and how many places.
-        for kind, worst in ((0, max), (1, min)):
+        for kind, worst in ((0, max), (1, min), (2, max)):
             places = [f for f in found if f[0] == kind]
             if not places:
                 continue
             f = worst(places, key=lambda t: t[2])
             more = f", and {len(places) - 1} more places" if len(places) > 1 else ""
-            what = "overhang" if kind == 0 else "thin"
+            what = ("overhang", "thin", "skin")[kind]
             out.append(Finding("printing", (name, what), _described(*f) + more))
     return out

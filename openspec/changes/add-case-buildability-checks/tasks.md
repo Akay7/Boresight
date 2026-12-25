@@ -50,7 +50,16 @@
 ## 7. The review
 
 - [x] 7.1 Write `hardware/case/REVIEW.md`: the four parts in design.md, what the checks already cover, what they cannot, and how to record a finding. Verify that every finding in design.md's table that no check covers is on it.
-- [ ] 7.2 Add the skill `.claude/skills/review-case-build`, which only the user can start. Verify by running it once on the small gun, after asking the user, and handling what it finds.
+- [x] 7.2 Add the skill `.claude/skills/review-case-build`, which only the user can start. Verify by running it once on the small gun, after asking the user, and handling what it finds.
+
+- [x] 7.3 Close the gaps its first run found in the checks. Verify by a planted fault for each:
+  - a part left on the bench, and a group nobody made;
+  - glue too early, too late to test, or left out; a test left out or made too early; a wire soldered before it is laid in;
+  - a wire shorter than its way through the gun, or under the closing half;
+  - a wire on the wrong pin or on none, two different ones on one pin, a switch turned round;
+  - a ground wire left out, a weak charger, a thin cable, two supplies at once;
+  - a floor one layer thick, a hole or a thin place in the small gun's outside.
+- [x] 7.4 Correct what it found in the small gun's instructions. Verify that `test_docs` compares them, and that `check --small` runs the checks of its shape too.
 
 ## 8. Integration
 

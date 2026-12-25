@@ -93,6 +93,20 @@ def _obstacles(
     }
 
 
+PINCH = 0.5  # mm^3: a wire's model is stiff, a wire gives a little
+
+
+def _wires(
+    subject: Subject, state: State, into: str, name: str
+) -> dict[str, tuple[m3.Manifold, float]]:
+    """The wires that lie in the gun already, for a part to come down on."""
+    return {
+        f"the {lead} wire": (mesh, max(PINCH, subject.limit(name, lead)))
+        for lead, mesh in subject.lead_meshes.items()
+        if state.laid.get(lead) == into and name not in subject.leads[lead].parts
+    }
+
+
 def standing(subject: Subject, state: State, name: str) -> m3.Manifold:
     """A fitted part as it is now: at home, unless it is still loose, and
     a socket without its plug until a lead is joined to it."""
@@ -179,6 +193,8 @@ def motion(case: Case) -> list[Finding]:
                 if name not in subject.parts:
                     continue  # `complete` says so
                 obstacles = _obstacles(subject, state, action, name, set(going))
+                if isinstance(action, Place):
+                    obstacles |= _wires(subject, state, action.into, name)
                 part = _shape(subject, name)
                 if isinstance(action, Loose):
                     part = part.translate(list(action.at))

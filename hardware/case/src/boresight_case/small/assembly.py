@@ -33,6 +33,7 @@ ALLOWED = Counter(
         "mx-switch": 3,
         "keycap-1u": 3,
         "usb-cable": 1,
+        "capacitor": 1,
     }
 )
 CONSUMABLES = ("silicone-wire", "glue", "hot-glue", "grip-tape")
@@ -48,6 +49,8 @@ class Wire:
     end: str
     pin: str  # the header pin, or "" for a wire between switches
     route: tuple[tuple[float, float, float], ...]
+    slack: float = L.SLACK  # added to its path when cut
+    diameter: float = L.WIRE_D
 
     @property
     def length(self) -> float:
@@ -58,7 +61,7 @@ class Wire:
     @property
     def cut(self) -> int:
         """Cut length: the path plus slack, rounded up to 5 mm."""
-        return int(math.ceil((self.length + L.SLACK) / 5.0) * 5)
+        return int(math.ceil((self.length + self.slack) / 5.0) * 5)
 
 
 @dataclass
@@ -241,7 +244,7 @@ def wires(fit: Fit) -> list[Wire]:
             "trigger",
             "trigger switch",
             "header",
-            "IO13",
+            _pin_name(*pin("trigger")),
             (
                 *rev(_switch_end("trigger", lower[-1][1])),
                 *rev(lower),
@@ -252,14 +255,14 @@ def wires(fit: Fit) -> list[Wire]:
             "button A",
             "button A",
             "header",
-            "IO14",
+            _pin_name(*pin("button A")),
             (*_side_pin("A", "signal"), *a_front, *to_header),
         ),
         Wire(
             "button B",
             "button B",
             "header",
-            "IO15",
+            _pin_name(*pin("button B")),
             (
                 *_side_pin("B", "signal"),
                 *b_front,
@@ -274,7 +277,7 @@ def wires(fit: Fit) -> list[Wire]:
             "GND 1",
             "header",
             "button A",
-            "GND",
+            _pin_name(*pin("GND 1")),
             (
                 *rev(_to_pin(upper[0], *pin("GND 1"))),
                 *upper,
@@ -310,6 +313,26 @@ def wires(fit: Fit) -> list[Wire]:
     ]
 
 
+def terminals() -> list[tuple[str, str, tuple, str]]:
+    """(part, pin, where, net) for every pin a wire is soldered to: all of
+    the board's, each switch's two, and the capacitor's legs."""
+    out = [
+        ("ESP32-CAM", f"{name}, pin {n} of row {row:+d}", pin_point(row, n), name)
+        for row, names in ESP32_HEADER.items()
+        for n, name in enumerate(names, 1)
+    ]
+    for name in L.BUTTONS:
+        for which in ("signal", "gnd"):
+            at = _side_pin(name, which)[0]
+            out.append((f"button {name}", f"{which} pin", at, ""))
+    for name, which in (("trigger", "signal"), ("GND 3", "gnd")):
+        at = _switch_end(name, 0.0)[-1]
+        out.append(("trigger switch", f"{which} pin", at, ""))
+    for leg in capacitor_legs():
+        out.append(("capacitor", leg.name, leg.route[0], leg.pin))
+    return out
+
+
 def cable_route(fit: Fit) -> list[tuple[float, float, float]]:
     r = body.cable_radius(fit)
     return [(x, r, z) for x, z in paths.sampled(L.CABLE_PATH, L.CABLE_BEND, 2.0)]
@@ -329,6 +352,28 @@ def cable_cores(fit: Fit) -> list[Wire]:
         )
         for core in ("cable 5V", "cable GND")
     ]
+
+
+def capacitor_legs() -> list[Wire]:
+    """The capacitor's own legs, bent to the pins it is soldered to."""
+    end = L.CAP_Y0
+    out = []
+    for name, side in (("capacitor +", 1), ("capacitor -", -1)):
+        z = L.CAP_Z + side * L.CAP_LEG
+        tip = pin_point(*L.PINS[name])
+        turn = end - 2.0
+        out.append(
+            Wire(
+                name,
+                "capacitor",
+                "header",
+                _pin_name(*L.PINS[name]),
+                ((L.CAP_X, end, z), (L.CAP_X, turn, z), (L.BAY[0], turn, z), tip),
+                slack=0.0,
+                diameter=L.CAP_LEG_D,
+            )
+        )
+    return out
 
 
 WIRE_MODEL_R = L.WIRE_D / 2 - 0.1  # a little thin, so a touch is not a clash
@@ -386,8 +431,20 @@ def build(printer: Printer | None = None) -> SmallGun:
         _side_switch("B"),
         _side_keycap("B"),
         cable,
+        bought(
+            "capacitor",
+            Location(
+                Plane(
+                    origin=(L.CAP_X, L.CAP_Y0, L.CAP_Z),
+                    x_dir=(0, 1, 0),
+                    z_dir=(0, 0, 1),
+                )
+            ),
+            "capacitor",
+            NAME,
+        ),
     ]
-    ws = wires(fit) + cable_cores(fit)
+    ws = wires(fit) + cable_cores(fit) + capacitor_legs()
     gun = SmallGun(printer, printed, parts, ws)
     gun.extras = {f"wire {w.name}": _wire_solid(w) for w in ws}
     gun.press_fits = {

@@ -11,6 +11,7 @@ import manifold3d as m3
 # The checks register themselves when they are imported.
 import boresight_case.buildability.leads
 import boresight_case.buildability.motion
+import boresight_case.buildability.order
 import boresight_case.buildability.printing
 import boresight_case.buildability.reach  # noqa: F401
 from boresight_case.buildability import netlist as N
@@ -18,6 +19,7 @@ from boresight_case.buildability.plan import (
     GUN,
     Apply,
     Drive,
+    Fill,
     Held,
     Join,
     Lay,
@@ -158,6 +160,31 @@ def _steps(case: Case, *steps: Step) -> Case:
     return case.broken(build=Plan(case.build.name, steps))
 
 
+def _without(case: Case, *gone) -> Case:
+    """The steps without some of their actions."""
+    kept = (
+        Step(s.text, tuple(a for a in s.actions if a not in gone))
+        for s in case.build.steps
+    )
+    return _steps(case, *kept)
+
+
+def _lead(case: Case, name: str, **fields) -> Case:
+    s = case.subject
+    leads = {**s.leads, name: replace(s.leads[name], **fields)}
+    return case.broken(subject=replace(s, leads=leads))
+
+
+def _find(case: Case, kind: type, **fields):
+    """The one action of a kind with these fields."""
+    (found,) = (
+        a
+        for _, a in case.build.actions()
+        if isinstance(a, kind) and all(getattr(a, k) == v for k, v in fields.items())
+    )
+    return found
+
+
 # -- complete --------------------------------------------------------------------------
 
 
@@ -192,6 +219,114 @@ def _unjoined(case):
 # -- motion, clips, openings, room -----------------------------------------------------
 
 
+@fault("complete", "a board left on the bench", "small", "ESP32-CAM", "never leaves")
+def _left_on_the_bench(case):
+    return _without(case, _find(case, Place, what=("@board",)))
+
+
+@fault("complete", "a group nobody made", "small", "@boards")
+def _misnamed(case):
+    steps = [
+        Step(
+            s.text,
+            tuple(
+                replace(a, what=("@boards",))
+                if isinstance(a, Place) and a.what == ("@board",)
+                else a
+                for a in s.actions
+            ),
+        )
+        for s in case.build.steps
+    ]
+    return _steps(case, *steps)
+
+
+# -- order -----------------------------------------------------------------------------
+
+
+def _moved(case: Case, action, to: int) -> Case:
+    """An action done first in step `to` instead of where it is."""
+    steps = list(_without(case, action).build.steps)
+    steps[to - 1] = Step(steps[to - 1].text, (action, *steps[to - 1].actions))
+    return _steps(case, *steps)
+
+
+@fault("order", "the seam glued too early", "small", "the seam", "small-right")
+def _glued_early(case):
+    return _moved(case, _find(case, Fill, what="the seam"), 5)
+
+
+@fault("order", "the seam glued before the dry test", "small", "the seam", "undone")
+def _glued_before_the_test(case):
+    seam = _find(case, Fill, what="the seam")
+    again = Touch("a last look", (0.0, 0.0, 200.0), "probe", (UP,))
+    return _steps(case, *_without(case, seam).build.steps, Step("", (seam, again)))
+
+
+@fault("order", "a glue left out", "small", "the glue wells", "never")
+def _unglued(case):
+    return _without(case, _find(case, Fill, what="the glue wells"))
+
+
+@fault("order", "a test left out", "small", "the IO14 pin", "never")
+def _untested(case):
+    return _without(case, _find(case, Touch, what="the IO14 pin"))
+
+
+@fault(
+    "order", "a test before the joints it tests", "small", "the IO15 pin", "button B"
+)
+def _tested_early(case):
+    return _moved(case, _find(case, Touch, what="the IO15 pin"), 6)
+
+
+@fault("order", "a wire soldered before it is laid in", "small", "GND 2")
+def _soldered_early(case):
+    steps = list(case.build.steps)
+    steps[4], steps[5] = steps[5], steps[4]
+    return _steps(case, *steps)
+
+
+# -- joints ----------------------------------------------------------------------------
+
+
+def _pin(case: Case, part: str, name: str):
+    (at,) = (
+        t.at
+        for t in case.subject.terminals
+        if t.part == part and t.name.startswith(name)
+    )
+    return at
+
+
+@fault("joints", "a wire on the pin next to its own", "small", "button B", "IO13")
+def _next_pin(case):
+    ends = case.subject.leads["button B"].ends
+    return _lead(case, "button B", ends=(ends[0], _pin(case, "ESP32-CAM", "IO13")))
+
+
+@fault("joints", "a ground wire on a switch's signal pin", "small", "button A", "IO14")
+def _grounded(case):
+    ends = case.subject.leads["GND 2"].ends
+    return _lead(case, "GND 2", ends=(_pin(case, "button A", "signal"), ends[1]))
+
+
+@fault("joints", "a wire that ends in the air", "small", "GND 1", "nearest pin")
+def _in_the_air(case):
+    (x, y, z), end = case.subject.leads["GND 1"].ends
+    return _lead(case, "GND 1", ends=((x, y - 4.0, z), end))
+
+
+@fault("joints", "a side switch turned round", "small", "button A", "turned")
+def _turned(case):
+    from boresight_case.small import layout as L
+
+    x, z = L.BUTTONS["A"]
+    s = case.subject
+    turned = s.parts["button A"].translate([-x, 0, -z]).rotate([0, 90, 0])
+    return case.broken(subject=s.with_part("button A", turned.translate([x, 0, z])))
+
+
 @fault("motion", "a cut-out smaller than its switch", "small", "button A", "small-left")
 def _tight_cut_out(case):
     from boresight_case.small import layout as L
@@ -212,6 +347,14 @@ def _hard_press(case):
         replace(c, limit=5.0) if c.a == "cable" else c for c in case.subject.contacts
     )
     return case.broken(subject=replace(case.subject, contacts=contacts))
+
+
+@fault("motion", "a wire the halves close on", "small", "small-right", "trigger")
+def _shut_on_a_wire(case):
+    s = case.subject
+    out = s.lead_meshes["trigger"].translate([0, -2.5, 0])
+    meshes = {**s.lead_meshes, "trigger": out}
+    return case.broken(subject=replace(s, lead_meshes=meshes))
 
 
 @fault("clips", "clips with nothing to catch on", "small", "button A")
@@ -256,7 +399,7 @@ def _no_solder_room(case):
 
     x, z = L.BUTTONS["A"]
     y = L.SIDE_PINS_Y
-    return _add(case, "small-right", _box(x - 8, x + 8, y - 2, y - 0.1, z - 8, z + 8))
+    return _add(case, "small-right", _box(x - 8, x + 8, y - 2, y - 0.8, z - 8, z + 8))
 
 
 # -- reach -----------------------------------------------------------------------------
@@ -328,6 +471,12 @@ def _short(case):
     return case.broken(subject=replace(s, leads=leads))
 
 
+@fault("lead length", "a wire shorter than its groove", "small", "GND 2", "way through")
+def _straight(case):
+    """Long enough from pin to pin, but not round the way it is laid."""
+    return _lead(case, "GND 2", length=45.0)
+
+
 @fault("lead length", "a ribbon too short for its folds", "toy", "lead")
 def _ribbon(case):
     """As long as the straight line, but its ends are round two corners."""
@@ -357,6 +506,20 @@ def _pinched(case):
     return _add(case, "small-right", to_manifold(body._mouths(Fit())))
 
 
+@fault("wires", "a groove cut for one of its three wires", "small", "groove upper")
+def _narrow(case):
+    from boresight_case.interfaces import Fit
+    from boresight_case.mesh import to_manifold
+    from boresight_case.small import body, paths
+    from boresight_case.small import layout as L
+
+    def groove(wires):
+        r = body.wire_radius(wires) + Fit().clearance
+        return to_manifold(paths.groove(L.ROUTES["upper"]["path"], r, L.MIN_BEND))
+
+    return _add(case, "small-left", groove(3) - groove(1))
+
+
 @fault("wires", "a wall across a way", "toy", "across", "tray")
 def _walled(case):
     return _add(case, "tray", _box(20, 22, 3, 37, 3, 19))
@@ -376,6 +539,12 @@ def _thick(case):
 
 def _printed(case: Case, part: m3.Manifold) -> Case:
     return case.broken(subject=replace(case.subject, printed={"piece": part}))
+
+
+@fault("printing", "a floor one layer thick", "toy", "piece", "skin")
+def _skin(case):
+    part = _box(0, 20, 0, 20, 0, 6) - _box(3, 17, 3, 17, 0.25, 7)
+    return _printed(case, part)
 
 
 @fault("printing", "a shelf held at one end", "toy", "piece", "overhang")
@@ -431,6 +600,38 @@ def _both(case):
 @fault("short", "a contact joined to ground", "toy", "cells")
 def _shorted(case):
     return _net(case, links=(*case.netlist.links, N.Link("whisker", "IN", N.GND)))
+
+
+@fault("overload", "a charger too weak for the board", "small", "the USB charger")
+def _weak_charger(case):
+    return _net(
+        case, supplies=_swap(case.netlist.supplies, "the USB charger", amps=0.3)
+    )
+
+
+@fault("unsupplied", "a cable too long and thin", "small", "ESP32-CAM")
+def _thin_cable(case):
+    """5 m of 28 AWG."""
+    return _net(case, links=_swap(case.netlist.links, "cable 5V: 5V", ohms=2.1))
+
+
+@fault("back-feed", "an adapter and the cable at once", "small", "the serial adapter")
+def _both_supplies(case):
+    both = N.Use("both", frozenset(s.name for s in case.netlist.supplies))
+    return _net(case, uses=(*case.netlist.uses, both))
+
+
+@fault("returns", "a ground wire left out", "small", "IO13")
+def _no_ground(case):
+    links = tuple(k for k in case.netlist.links if not k.name.startswith("GND 2"))
+    return _net(case, links=links)
+
+
+@fault("ways", "a wire the gun does not have", "small", "cable GND")
+def _no_wire(case):
+    s = case.subject
+    leads = {n: k for n, k in s.leads.items() if n != "cable GND"}
+    return case.broken(subject=replace(s, leads=leads))
 
 
 @fault("overload", "a switch too small for what it feeds", "toy", "switch")

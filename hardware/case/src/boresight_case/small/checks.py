@@ -19,6 +19,7 @@ from boresight_case.small import layout as L
 from boresight_case.small.assembly import LEFT, RIGHT, SmallGun
 from boresight_case.vendor import (
     ESP32_ANTENNA,
+    KEYCAP,
     MX_TRAVEL,
     USB_CABLE_D,
 )
@@ -34,8 +35,17 @@ WIRE_ENDS = {
     "GND 3": ("button B", "trigger switch"),
     "cable 5V": ("cable", "ESP32-CAM"),
     "cable GND": ("cable", "ESP32-CAM"),
+    "capacitor +": ("capacitor", "ESP32-CAM"),
+    "capacitor -": ("capacitor", "ESP32-CAM"),
 }
-ENCLOSED = ("ESP32-CAM", "trigger switch", "button A", "button B", "cable")
+ENCLOSED = (
+    "ESP32-CAM",
+    "trigger switch",
+    "button A",
+    "button B",
+    "cable",
+    "capacitor",
+)
 MOVES = [
     (s * 1.0 * (i == 0), s * 1.0 * (i == 1), s * 1.0 * (i == 2))
     for i in range(3)
@@ -71,6 +81,52 @@ def printing(gun: SmallGun) -> list[Problem]:
 def interference(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
     parts = {n: mm for n, mm in m.items() if not n.startswith("wire ")}
     return C.interference(parts, gun.press_fits)
+
+
+WALL = 1.0  # the least plastic between any pocket and the outside
+# Where the closed gun is open on purpose, in (x, z): the lens, the
+# trigger's switch in its opening's back edge, and the cable's way in.
+OPEN = (
+    (L.LENS_FRONT_X - 3.0, 99.0, L.LENS_Z - 12.0, 99.0),
+    (L.PLATE_X - 3.0, L.PLATE_X + 3.0, L.KEY_Z - 9.0, L.KEY_Z + 9.0),
+    (-110.0, -70.0, -99.0, L.GRIP_BOTTOM_Z + 3.0),
+)
+
+
+def shell(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """Nothing but the lens, the trigger, the cable and the side buttons
+    opens through the outside, or comes within a wall of it."""
+    openings = m3.CrossSection()
+    for x0, x1, z0, z1 in OPEN:
+        # A section cut across y shows x to the right and z upward.
+        openings += m3.CrossSection.square([x1 - x0, z1 - z0]).translate([x0, z0])
+    out = []
+    for name, side in ((LEFT, 1), (RIGHT, -1)):
+        solid = to_manifold(body._slab(side)).rotate([-90, 0, 0])
+        half = m[name].rotate([-90, 0, 0])
+        worst, where = 0.0, ""
+        # As far as a wall's thickness from the side; its marks are shallower.
+        depths = np.arange(0.25, L.HALF_W - L.DEBOSS - 0.1, 0.5)
+        for d in (*depths, L.HALF_W - WALL):
+            whole = solid.slice(float(-side * d))
+            cut = whole - half.slice(float(-side * d)) - openings
+            if d < L.HALF_W - WALL:  # near the outline
+                cut = cut - whole.offset(-WALL, m3.JoinType.Round)
+            if side > 0:
+                w = KEYCAP[0] / 2 + gun.printer.clearance + 0.1
+                for x, z in L.BUTTONS.values():
+                    cut -= m3.CrossSection.square([2 * w, 2 * w], True).translate(
+                        [x, z]
+                    )
+            for piece in cut.decompose():
+                if piece.area() > max(worst, 0.2):
+                    x0, z0, x1, z1 = piece.bounds()
+                    worst = piece.area()
+                    where = f"at x {(x0 + x1) / 2:.0f}, z {(z0 + z1) / 2:.0f}"
+        if worst:
+            detail = f"has less than {WALL:g} mm of wall, or a hole, {where}"
+            out.append(Problem("shell", (name,), detail))
+    return out
 
 
 # -- what holds what -------------------------------------------------------------------
@@ -245,7 +301,7 @@ def antenna(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
     ESP32-CAM's antenna."""
     zone = antenna_solid()
     near = {n: mm for n, mm in m.items() if n.startswith("wire ")}
-    near.update({n: m[n] for n in ("trigger switch", "button A", "button B", "cable")})
+    near.update({n: m[n] for n in ENCLOSED if n != "ESP32-CAM"})
     return C.too_close("antenna", zone, near, L.ANTENNA_CLEAR, "antenna")
 
 
@@ -406,5 +462,5 @@ def everything(
     out += trigger_bears(gun, m) + travel(gun, m) + buttons(gun, m) + view(gun, m)
     out += antenna(gun, m) + wires_inside(gun, m) + wiring(gun) + bends(gun)
     out += cable_path(gun, m) + hand_limits(gun, m) + fasteners(gun)
-    out += cable_anchor(gun, m)
+    out += cable_anchor(gun, m) + shell(gun, m)
     return out

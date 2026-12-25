@@ -15,10 +15,22 @@ Each gun SHALL have one ordered list of build steps. Every printed part, bought 
 - **WHEN** a part is added to a gun and to no step
 - **THEN** the check fails, naming the part
 
+#### Scenario: A part left on the bench
+- **WHEN** a part is put together with others and no step puts them in
+  the gun
+- **THEN** the check fails, naming the part
+
 #### Scenario: The instructions follow the list
 - **WHEN** a step's text or order is changed
 - **THEN** the parts list changes with it, and the suite fails until the
   README gives the same steps
+
+### Requirement: Glue and tests come at the right time
+In a plan that glues, each glue SHALL come once, after the parts it holds are in, and the glue that closes the gun SHALL come last. Each test the plan needs SHALL be made after the joints it tests. A wire laid into the gun SHALL be there before its end is joined to a part in it.
+
+#### Scenario: Glued before the test
+- **WHEN** the step that glues the small gun's halves comes before the last test
+- **THEN** the check fails, saying that it cannot be undone
 
 ### Requirement: Every part reaches its place
 The checks SHALL move each part, with everything already joined to it, along its stated path from outside to its place, past everything fitted before it. No contact SHALL be excused unless it is named, as a press fit or a clip that gives, with the most it may overlap.
@@ -54,7 +66,7 @@ At each step that drives a screw, holds a nut, pushes a plug, solders a joint or
 - **THEN** the check fails, naming the switch
 
 ### Requirement: Leads reach when they are connected
-Each lead's cut length SHALL reach between its two ends where they are at the moment it is connected, with the bends its wires need, and SHALL fold into the space it has in the finished gun.
+Each lead's cut length SHALL reach between its two ends where they are at the moment it is connected, with the bends its wires need, and SHALL fold into the space it has in the finished gun. A lead with a set way through the gun SHALL be at least as long as that way.
 
 #### Scenario: A lead cut for the finished gun
 - **WHEN** a lead is long enough in the finished gun but goes taut before
@@ -97,13 +109,22 @@ Each gun SHALL have one netlist naming every electrical connection. Each lead's 
 - **WHEN** a lead's table gives a way a signal that the netlist does not
 - **THEN** the check fails, naming the lead and the way
 
+#### Scenario: A wire on the wrong pin
+- **WHEN** a soldered wire ends on a pin that does not carry what the
+  wire's table says, or on none
+- **THEN** the check fails, naming the wire and the pin
+
+#### Scenario: A ground wire left out
+- **WHEN** a switch or a board has no way back to ground
+- **THEN** the check fails, naming it
+
 #### Scenario: Unmarked polarity
 - **WHEN** a battery contact has no mark on the part or in the
   instructions that says which is positive
 - **THEN** the check fails, naming the contact
 
 ### Requirement: No supported use exceeds a part's limits
-In every supported combination of drawer, switch position and USB connection, and in every bench test the instructions give, no pin SHALL see more than its voltage limit, no part more than its current rating, and no supply SHALL feed back into another.
+In every supported combination of drawer, switch position and USB connection, and in every bench test the instructions give, no pin SHALL see more than its voltage limit, no part more than its current rating, and no supply SHALL feed back into another. No supply SHALL give more than it can, and no part SHALL get less than it needs with its supply at its lowest and the loss in its cable taken off.
 
 #### Scenario: A test that puts 5 V on a 3.3 V pin
 - **WHEN** a bench check says to touch a line to 5 V while that line is

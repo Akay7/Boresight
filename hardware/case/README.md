@@ -481,7 +481,8 @@ way yet.
 The bill of materials (`bom.md`) gives each part's settings, and every
 lead's plugs, pins and length. Use a 0.4 mm nozzle and 0.2 mm layers.
 
-**Without Python.** CI builds every shipped configuration on each push
+**Without Python.** CI builds every shipped configuration, the small gun
+and the fit coupon (`coupon/`) on each push
 and keeps them as one downloadable artifact, `case`: open the
 repository's Actions tab, pick a run of the CI workflow and download it.
 It is a parts library: `parts/` holds every distinct part's STL and 3MF
@@ -503,12 +504,13 @@ With Python and uv:
 A second, much simpler gun for a child's hand, separate from the modular
 one: the ESP32-CAM in the nose, three Cherry MX switches with 1u keycaps
 (the trigger, and two spare buttons on the left side under the thumb) and
-a USB cable for power out of the bottom of the grip. No battery, hub,
-power switch, plug or screw. It is two halves glued together, in the
+a USB cable for power out of the bottom of the grip, with a capacitor
+behind the board that carries it through the radio's bursts. No battery,
+hub, power switch, plug or screw. It is two halves glued together, in the
 Drifter look: a wild west revolver with a fluted cylinder, a claw hammer
-and alien veins, its outline rounded to 4 mm or more. It is 127 mm long,
-104 mm tall and 34 mm wide, with a 46 mm reach to the trigger (60 to
-70 mm on the modular gun). The spare buttons sit in wells in the side:
+and alien veins, the outside corners of its outline rounded to 4 mm. It
+is 127 mm long, 104 mm tall and 34 mm wide, with a 46 mm reach to the
+trigger (60 to 70 mm on the modular gun). The spare buttons sit in wells in the side:
 with a keycap 8 mm tall, 0.9 mm of it stands out, and it takes its full
 4 mm of travel.
 
@@ -528,74 +530,117 @@ One colour: PETG, which takes the board's warmth better than PLA. For
 the Drifter look, use two PLA filaments (never PLA with PETG, they do
 not bond): start each half in wood-fill, change to glow-in-the-dark at
 0.8 mm and back to wood-fill at 3.0 mm. The cut lines, the eyes and the
-chamfered edges then glow, for up to 15 g of glow filament a half. Keep
+chamfered edges then glow, for up to 15 g of glow filament a half. Glow
+filament wears out a brass nozzle and wood-fill can clog a 0.4 mm one:
+use a hardened nozzle, of the size the wood-fill's maker asks for. Keep
 a PLA gun out of hot cars and direct sun.
 
 **Wiring.** Every wire is soldered, with no plugs:
 
 - the trigger switch between IO13 and GND: IO13 is the firmware's trigger pin;
 - the spare buttons between IO14 and GND and between IO15 and GND;
-- the cable's red core to 5V and its black core to GND.
+- the cable's red core to 5V and its black core to the GND beside it;
+- the capacitor across those same two pins, its striped side to GND.
 
-One GND wire runs from the board to button A, on to button B and on to
-the trigger switch. The wiring table in `bom.md` gives each wire's ends
+One GND wire runs from the GND beside IO0 to button A, on to button B and
+on to the trigger switch. The wiring table in `bom.md` gives each wire's ends
 and cut length. The wires lie in grooves in the left half, up to three
 together, and pass through the switch pockets between them; the right
 half closes over them. The cable runs up the grip, through the trigger
 guard and up behind the board. Hot glue in two wells in the grip locks it
 to the left half, so a pull does not reach the board.
 
+The parts list also names the tools, and the charger and the USB-serial
+adapter you need.
+
 **Assemble** in this order:
 
-1. Print the fit coupon and try a switch in its 14 mm cut-out, then
-   print both halves. If a switch is tight, file the cut-out: the
-   clearance setting does not change it.
-2. Flash the ESP32-CAM through its header, before anything is soldered
-   to it. Then release GPIO0 and power it with 5 V on its 5V pin (an
-   adapter's 3.3 V browns out here): a new board opens its setup
-   network, Boresight-XXXX, by itself. Join it, enter your Wi-Fi, save,
-   and check that the stream shows.
-3. Push the two bare side switches into the left half from outside until
-   their clips snap, and put their keycaps on. They cannot go in once
-   they are wired.
-4. On the bench, cut the wires to the lengths in the wiring table.
-   Solder the header ends of the trigger, button A, button B and GND 1
-   wires, the cable's red core to 5V and its black core to GND, and the
-   trigger switch's two wires (trigger and GND 3). Solder on the side of
-   each pin, not over its tip, and cut the cable's other cores back.
-5. Lay the board, the trigger switch with its keycap, the cable and the
-   wires into the left half, propped so that it does not rock on the
-   keycaps. Fill the two wells round the cable in the grip with hot
-   glue, level with the seam: that is what holds the cable against a
-   pull.
+1. Print the fit coupon (`boresight-case coupon`) and try a switch in
+   its 14 mm cut-out. If it is tight, file the cut-out: the clearance
+   setting does not change it. Measure the camera's square body (8.5 mm)
+   and the cable (at most 4 mm thick): their pockets are made for those
+   sizes. Then print both halves, and clean off anything that sags in
+   the two side wells, whose inner ledges print over air.
+2. Flash the ESP32-CAM before anything is soldered to it: "Configure and
+   flash" in the project's main README has the wiring. The USB-serial
+   adapter needs 3.3 V signals, and 5 V for the board's 5V pin: on an
+   adapter's 3.3 V the board browns out. Then take the jumper off IO0
+   and press RST: a new board opens its setup network, Boresight-XXXX,
+   by itself. Start the server on your PC with `--host 0.0.0.0` and a
+   `--token` of your own, join the board's network, and enter your Wi-Fi
+   and the token. The board's red LED then stays on, or flashes once a
+   second. Three flashes and a pause mean a wrong setting, most often
+   the token.
+3. Push the two bare side switches into the left half from outside, each
+   with its two pins toward the top of the gun, until their clips snap,
+   and put their keycaps on. Button A is the one nearer the nose. They
+   cannot go in once they are wired.
+4. On the bench, first cut the USB cable, keep the end with the plug,
+   and strip 45 mm of its jacket. Cut the braid and every core but red
+   and black back to the jacket. Hold the bare ends apart, plug it in,
+   and check with a multimeter that red is +5 V against black: colours
+   can be wrong, so go by the meter. Unplug it, and cut the black core
+   to 40 mm. Cut the wires to the lengths in the wiring table. Solder
+   the header ends of the trigger, button A, button B and GND 1 wires,
+   with GND 1 on the GND beside IO0; the cable's red core to 5V and its
+   black core to the GND beside 5V; and the trigger switch's two wires
+   (trigger and GND 3). Leave the GND beside U0T alone: on some boards
+   it is the reset. Solder on the side of each pin, not over its tip.
+   Then solder the capacitor's legs to the same two pins as the cable,
+   the leg beside its stripe to GND and the other to 5V, each inside a
+   piece of the wire's insulation. The wrong way round, it can burst.
+5. Lay the board into the left half with its antenna down and its camera
+   folded flat over the card slot, the lens forward. Lay in the trigger
+   switch, its pins up, with its keycap, then the cable, and each wire
+   in its groove; GND 2 goes between the two side switches. Prop the
+   half so that it does not rock on the keycaps. The capacitor goes into
+   the round pocket behind the board; wrap a thinner one in tape until
+   it does not rattle. Fill the two wells round the cable in the grip
+   with hot glue, level with the seam: that is what holds the cable
+   against a pull. Use a low-temperature glue gun, let the glue cool,
+   and trim it flush.
 6. Solder the loose ends to the side switches' pins, which stand up out
    of the open half. Button A: its own wire on one pin, GND 1 and GND 2
    on the other. Button B: its own wire on one pin, GND 2 and GND 3 on
    the other. Be quick, and keep the iron off the plastic.
-7. With the cable unplugged, check with a multimeter that IO13, IO14 and
-   IO15 each connect to GND only while their button is pressed. Nothing
-   else tests the two side buttons.
-8. Close the halves dry on their pegs, plug the cable in, and check the
-   stream and the trigger. Then unplug it, hold the trigger, plug it in
-   and keep holding for 5 seconds: the Boresight-XXXX network must
-   appear. That is the only way back into a sealed gun.
-9. Open the halves and glue the seam faces only, with 2-part epoxy: stay
-   2 mm from the board and switch pockets, and run a thin line 1 mm from
-   the wire and cable grooves. Close them on the pegs and clamp or tape
-   them until the glue has cured. Tape round the grip gives small hands
-   a better hold.
+7. With the cable unplugged, put a multimeter's black probe on the GND
+   beside 5V. IO13, IO14 and IO15 must each connect to it only while
+   their button is pressed. 5V, 3V3, VCC and IO0 must never connect to
+   it; the capacitor may make 5V beep for a moment. IO12 must not
+   connect to IO13. Nothing else tests the two side buttons.
+8. Close the halves dry on their pegs and plug the cable into a 5 V
+   charger that gives at least 1 A, not into a computer. Let it run for
+   10 minutes: the server's log must name the gun and not lose it, and
+   the trigger must fire. Then unplug it, hold the trigger, plug it in
+   and keep holding until the Boresight-XXXX network appears, about 10
+   seconds. That is the only way back into a sealed gun.
+9. Glue the gun only when steps 7 and 8 have passed: it does not open
+   again. Open the halves, roughen the seam faces with fine sandpaper
+   and wipe them clean. Glue the seam faces only, with 2-part epoxy:
+   stay 2 mm from the board and switch pockets, and run a thin line 1 mm
+   from the wire and cable grooves. Close them on the pegs and clamp or
+   tape them for as long as the glue's packet says. Tape round the grip
+   gives small hands a better hold.
 
 **Good to know:**
 
 - The two spare buttons do nothing until a firmware change gives them
-  actions, and today's firmware refuses IO15 as a button pin. Either
-  button pressed at power-on is harmless: IO15 held low only silences
-  the chip's own boot messages.
+  actions, and today's firmware refuses IO15 as a button pin. A glued
+  gun can still take that firmware: its setup page installs updates over
+  Wi-Fi. Either button pressed at power-on is harmless: IO15 held low
+  only silences the chip's own boot messages.
+- To change the Wi-Fi or the token, open setup as in step 8. If the
+  power dips while the trigger is held for 5 seconds, setup opens by
+  itself: unplug the gun and plug it in again.
+- Once the cable is soldered on, never connect a USB-serial adapter's 5
+  V to the board: the two supplies would feed each other.
 - The trigger's GND runs through both side buttons' pins, so a bad joint
   there stops the trigger too.
-- Once glued, the gun is sealed: a fault means a new pair of halves.
-- A child should use the gun with an adult nearby, on a cable no longer
-  than needed.
+- Once glued, the gun is sealed: a fault, or a damaged cable, means a
+  new pair of halves.
+- The gun is not for children under 3: a keycap can be pulled off and
+  swallowed. An older child should use it with an adult nearby, on a
+  cable no longer than needed.
 
 ## What only a printed gun can confirm
 

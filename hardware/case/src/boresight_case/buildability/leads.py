@@ -53,9 +53,17 @@ def _at(state: State, subject: Subject, name: str, end: int) -> np.ndarray:
 
 @check("lead length")
 def lead_length(case: Case) -> list[Finding]:
-    """Each lead is long enough at the moment its second end is joined."""
+    """Each lead is long enough at the moment its second end is joined, and
+    for its way through the finished gun."""
     out = []
     subject = case.subject
+    for name, lead in subject.leads.items():
+        if lead.length < lead.path:
+            detail = (
+                f"is {lead.length:.0f} mm and its way through the gun is "
+                f"{lead.path:.0f} mm"
+            )
+            out.append(Finding("lead length", (name,), detail))
     for plan in case.plans:
         for n, action, state in walk(plan, subject):
             if not isinstance(action, Join) or action.lead not in subject.leads:

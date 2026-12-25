@@ -19,7 +19,8 @@ few parts, nothing to come loose, and quick to print.
     more Cherry MX switches with 1u keycaps, sunk in wells so only the top
     of each keycap stands out, wired to IO14 and IO15 for actions to come;
   - **power only through a USB cable** that leaves the bottom of the grip;
-    no battery, regulator, hub, power switch or plugs.
+    no battery, regulator, hub, power switch or plugs. A capacitor behind
+    the board carries it through the radio's bursts of current.
 - **Two halves, glued.** The body is split down the middle. Each half
   prints lying on its flat outer side with the seam face up, so the
   pockets and grooves open upward and nothing needs support. The halves are

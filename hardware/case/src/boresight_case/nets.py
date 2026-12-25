@@ -390,47 +390,96 @@ SMALL_WAYS = {
     "GND 3": ("GND",),
     "cable 5V": ("5V",),
     "cable GND": ("GND",),
+    "capacitor +": ("5V",),
+    "capacitor -": ("GND",),
 }
 
 
+# What the small gun is powered from: the parts list asks for it.
+SMALL_CHARGER = Supply(
+    "the USB charger",
+    "CHARGER 5V",
+    (4.75, 5.25),
+    "datasheet: USB 2.0, 5 V +- 5%",
+    amps=1.0,
+)
+# The cable the parts list allows: 2 m, 24 AWG power cores, there and back.
+SMALL_CABLE_OHMS = 4.0 * 0.0842
+# Its board's regulator needs 1.3 V over what it gives, at the most
+# (datasheet: AMS1117, 0.8 A), and the ESP32 works from 3.0 V.
+SMALL_5V = (4.3, 5.5)
+
+
 def small() -> Netlist:
-    """The small gun: a cable, a board and three buttons to ground."""
-    links = [Link("cable 5V: 5V", "CABLE 5V", "ESP32-CAM 5V")]
+    """The small gun: a cable, a board, a capacitor and three buttons, whose
+    ground runs from the board through one button after another."""
+    board = "ESP32-CAM GND"
+    links = [
+        Link(
+            "cable 5V: 5V",
+            "CHARGER 5V",
+            "ESP32-CAM 5V",
+            source="datasheet: 24 AWG copper, 0.0842 ohm a metre",
+            ohms=SMALL_CABLE_OHMS,
+        ),
+        Link("cable GND: GND", GND, board),
+        Link("GND 1: GND", board, "button A far side"),
+        Link("GND 2: GND", "button A far side", "button B far side"),
+        Link("GND 3: GND", "button B far side", "trigger far side"),
+    ]
     pins = []
     for wire, (io,) in SMALL_WAYS.items():
         if io.startswith("IO"):
             assert io in ESP32_HEADER[+1]
             links.append(Link(f"{wire}: {io}", f"ESP32-CAM {io}", f"{wire} switch"))
-            links.append(Link(f"{wire} switch", f"{wire} switch", GND, "switch"))
+            links.append(
+                Link(f"{wire} switch", f"{wire} switch", f"{wire} far side", "switch")
+            )
             pins.append(Pin(f"ESP32-CAM {io}", f"ESP32-CAM {io}", LOGIC, ESP32_LOGIC))
+    charger = frozenset({SMALL_CHARGER.name})
+    adapter = Supply(
+        "the serial adapter",
+        "ESP32-CAM 5V",
+        (4.75, 5.25),
+        "datasheet: USB 2.0, 5 V +- 5%",
+        amps=0.5,
+    )
     return Netlist(
         "small-esp32-cam",
-        (
-            Supply(
-                "the USB cable",
-                "CABLE 5V",
-                (4.75, 5.25),
-                "datasheet: USB 2.0, 5 V +- 5%",
-            ),
-        ),
+        (SMALL_CHARGER, adapter),
         tuple(links),
         loads=(
-            Load("ESP32-CAM", "ESP32-CAM 5V", ESP32_LOAD[0], ESP32_5V, ESP32_LOAD[1]),
+            Load("ESP32-CAM", "ESP32-CAM 5V", ESP32_LOAD[0], SMALL_5V, ESP32_LOAD[1]),
+            Load(
+                "capacitor",
+                "ESP32-CAM 5V",
+                0.0,
+                (4.3, 10.0),
+                "listing: 10 V electrolytic",
+            ),
         ),
         pins=tuple(pins),
         poles=(
-            Pole("the cable's red core", "CABLE 5V", said="the wiring table"),
-            Pole("the cable's black core", GND, said="the wiring table"),
+            Pole("the cable's red core", "CHARGER 5V", said="step 4, measured"),
+            Pole("the cable's black core", GND, said="step 4, measured"),
+            Pole("the capacitor's long leg", "ESP32-CAM 5V", said="step 4"),
+            Pole("the capacitor's striped side", GND, said="step 4"),
         ),
         uses=(
-            Use("plugged in", frozenset({"the USB cable"})),
+            Use("plugged in", charger),
             Use(
                 "plugged in, every button held",
-                frozenset({"the USB cable"}),
+                charger,
                 frozenset(
                     f"{w} switch" for w, (io,) in SMALL_WAYS.items() if io[:2] == "IO"
                 ),
             ),
+            # Before the cable is soldered on; never with it.
+            Use("flashed through an adapter", frozenset({adapter.name})),
+        ),
+        returns=(
+            ("the ESP32-CAM", board),
+            *((f"the {p.net}", p.net) for p in pins),
         ),
         leads=dict(SMALL_WAYS),
     )

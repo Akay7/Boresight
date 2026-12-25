@@ -117,6 +117,17 @@
   - a cut-out too small, and solder room filled in, are caught;
   - two glue wells round the cable in the grip are open, and a closed one is caught.
 
+## 7. The capacitor
+
+- [x] 7.1 Add a 470-1000 uF capacitor across the board's 5V and GND, in a pocket behind the bay. Verify tests that:
+  - it cannot move 1 mm, and keeps 10 mm from the antenna;
+  - its legs reach the two pins with no wire added, and carry 5V and GND;
+  - at least 1.2 mm of wall is left between its pocket and the wires' groove, and 2 mm above it;
+  - the steps say which leg goes where, and measure the cable first;
+  - every check passes at 0.25 and 0.35 mm clearance.
+
+- [x] 7.2 Correct what the review of 2026-12-25 found in the steps, the wiring table and the parts list: the cable measured before it is soldered, which GND pin, the server's token, the charger, the bridges the multimeter looks for, the setup hold, the tools, and the warnings before the glue. Verify that `test_docs` and the full suite pass.
+
 ## Workflow follow-up
 
 - A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.

@@ -865,7 +865,8 @@ VENDOR: dict[str, VendorPart] = {
         ),
         VendorPart(
             "capacitor",
-            "470-1000 uF 10 V radial electrolytic capacitor, up to 8 x 13 mm",
+            "470-1000 uF 10 V radial electrolytic capacitor, up to 8 x 13 mm, "
+            "legs at least 15 mm",
             "listing: 8 mm radial can",
             _capacitor,
             metal=True,
@@ -958,8 +959,9 @@ VENDOR: dict[str, VendorPart] = {
         ),
         VendorPart(
             "keycap-1u",
-            "1u keycap for an MX stem, at most 18.2 mm square; about 8 mm tall for "
-            "the side buttons (a taller one stands out more), any for the trigger",
+            "1u keycap for an MX stem, at most 18.2 mm square and 7.5 to 9 mm tall, "
+            "such as DSA or XDA (a taller one stands out more at the side, and "
+            "leaves the trigger finger less room)",
             "listing: typical 1u Cherry-profile keycap, 18 x 18 mm, 8 mm tall",
             _keycap,
             functional=True,
@@ -967,7 +969,8 @@ VENDOR: dict[str, VendorPart] = {
         VendorPart(
             "usb-cable",
             "USB-A cable to cut for its 5 V and GND cores: at most 4 mm across, "
-            "24 AWG or heavier power cores, at most 2 m long",
+            "24 AWG or heavier power cores (the jacket says 24AWG/2C), at most 2 m "
+            "long",
             "listing: typical USB-A charging cable, 3.5 to 4 mm jacket",
             _usb_cable,
             metal=True,

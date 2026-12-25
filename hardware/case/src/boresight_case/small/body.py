@@ -246,8 +246,32 @@ def _switch_pocket(fit: Fit) -> Part:
     return cutout + behind
 
 
+def capacitor_pocket(fit: Fit) -> Part:
+    """Behind the bay, across the seam: the can, and in the right half the
+    way its legs take from it to the bay. The way is narrower than the can,
+    which cannot follow them."""
+    c = fit.clearance
+    r, y0 = L.CAP_D / 2 + c, L.CAP_Y0 - c
+    can = cylinder((L.CAP_X, y0, L.CAP_Z), Y, r, L.CAP_L + 2 * c)
+    leg = L.CAP_LEG + 1.0
+    way = box(
+        L.CAP_X - 1.0,
+        L.BAY[0] + 0.01,
+        y0 - L.CAP_LEG_ROOM,
+        0.01,
+        L.CAP_Z - leg,
+        L.CAP_Z + leg,
+    )
+    return can + way
+
+
 def shared_cuts(fit: Fit) -> Part:
-    return _board_pocket(fit) + _switch_pocket(fit) + side_pockets(fit)
+    return (
+        _board_pocket(fit)
+        + _switch_pocket(fit)
+        + side_pockets(fit)
+        + capacitor_pocket(fit)
+    )
 
 
 # -- the left half's own cuts, and the right half's additions --------------------------

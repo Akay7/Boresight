@@ -23,37 +23,68 @@ from boresight_case.small.assembly import (
     RIGHT,
     SmallGun,
     SmallGunError,
+    Wire,
     build,
 )
+from boresight_case.small.layout import PINS
 from boresight_case.vendor import CONSUMABLES as CONSUMABLE_SPECS
-from boresight_case.vendor import VENDOR
+from boresight_case.vendor import ESP32_HEADER, VENDOR
 
 # The README gives the same notes and colours; test_docs compares them.
 NOTES = (
     (
-        "The two spare buttons do nothing until a firmware change gives them "
-        "actions, and today's firmware refuses IO15 as a button pin. Either "
-        "button pressed at power-on is harmless: IO15 held low only silences "
-        "the chip's own boot messages."
+        "The two spare buttons do nothing until a firmware change gives them actions, "
+        "and today's firmware refuses IO15 as a button pin. A glued gun can still "
+        "take that firmware: its setup page installs updates over Wi-Fi. Either "
+        "button pressed at power-on is harmless: IO15 held low only silences the "
+        "chip's own boot messages."
     ),
     (
-        "The trigger's GND runs through both side buttons' pins, so a bad joint "
-        "there stops the trigger too."
+        "To change the Wi-Fi or the token, open setup as in step 8. If the power dips "
+        "while the trigger is held for 5 seconds, setup opens by itself: unplug the "
+        "gun and plug it in again."
     ),
-    ("Once glued, the gun is sealed: a fault means a new pair of halves."),
     (
-        "A child should use the gun with an adult nearby, on a cable no longer "
-        "than needed."
+        "Once the cable is soldered on, never connect a USB-serial adapter's 5 V to "
+        "the board: the two supplies would feed each other."
+    ),
+    (
+        "The trigger's GND runs through both side buttons' pins, so a bad joint there "
+        "stops the trigger too."
+    ),
+    (
+        "Once glued, the gun is sealed: a fault, or a damaged cable, means a new pair "
+        "of halves."
+    ),
+    (
+        "The gun is not for children under 3: a keycap can be pulled off and "
+        "swallowed. An older child should use it with an adult nearby, on a cable no "
+        "longer than needed."
     ),
 )
 
 COLOURS = (
     "One colour: PETG, which takes the board's warmth better than PLA. For the "
-    "Drifter look, use two PLA filaments (never PLA with PETG, they do not "
-    "bond): start each half in wood-fill, change to glow-in-the-dark at 0.8 mm "
-    "and back to wood-fill at 3.0 mm. The cut lines, the eyes and the chamfered "
-    "edges then glow, for up to 15 g of glow filament a half. Keep a PLA gun "
-    "out of hot cars and direct sun."
+    "Drifter look, use two PLA filaments (never PLA with PETG, they do not bond): "
+    "start each half in wood-fill, change to glow-in-the-dark at 0.8 mm and back to "
+    "wood-fill at 3.0 mm. The cut lines, the eyes and the chamfered edges then glow, "
+    "for up to 15 g of glow filament a half. Glow filament wears out a brass nozzle "
+    "and wood-fill can clog a 0.4 mm one: use a hardened nozzle, of the size the "
+    "wood-fill's maker asks for. Keep a PLA gun out of hot cars and direct sun."
+)
+
+# What the steps use that does not stay in the gun.
+TOOLS = (
+    ("a 5 V USB charger that gives at least 1 A"),
+    (
+        "to flash the board: a USB-serial adapter with 3.3 V signals and a 5 V pin, "
+        "and five jumper wires"
+    ),
+    (
+        "a soldering iron and solder, wire strippers, a multimeter and a "
+        "low-temperature hot glue gun"
+    ),
+    ("a small file, fine sandpaper, and clamps or tape for the seam"),
 )
 
 
@@ -100,6 +131,8 @@ def markdown(gun: SmallGun) -> str:
     out += wiring_table(gun)
     out += [""]
     out += [f"Plus: {CONSUMABLE_SPECS[c]}." for c in CONSUMABLES]
+    out += ["", "Also needed, but not part of the gun:", ""]
+    out += [f"- {t};" for t in TOOLS[:-1]] + [f"- {TOOLS[-1]}."]
     out += ["", "## Assembly order", ""]
     out += [f"{i}. {step}" for i, step in enumerate(STEPS, 1)]
     out += ["", "## Notes", ""]
@@ -107,10 +140,19 @@ def markdown(gun: SmallGun) -> str:
     return "\n".join(out) + "\n"
 
 
+def pin_text(w: Wire) -> str:
+    """The pin a wire goes to. The board has three marked GND, and one of
+    them is the reset on some boards: each is told by the pin before it."""
+    if w.pin != "GND":
+        return w.pin or "-"
+    row, pin = PINS[w.name]
+    return f"GND beside {ESP32_HEADER[row][pin - 2]}"
+
+
 def wiring_table(gun: SmallGun) -> list[str]:
     out = ["| Wire | From | To | Pin | Cut to |", "| --- | --- | --- | --- | --- |"]
     for w in gun.wires:
-        out.append(f"| {w.name} | {w.start} | {w.end} | {w.pin or '-'} | {w.cut} mm |")
+        out.append(f"| {w.name} | {w.start} | {w.end} | {pin_text(w)} | {w.cut} mm |")
     return out
 
 
@@ -132,7 +174,7 @@ def csv_text(gun: SmallGun) -> str:
         out.writerow(["buy", k, n, VENDOR[k].spec])
     for w in gun.wires:
         out.writerow(
-            ["wire", w.name, 1, f"{w.start} to {w.end}, {w.pin or '-'}, {w.cut} mm"]
+            ["wire", w.name, 1, f"{w.start} to {w.end}, {pin_text(w)}, {w.cut} mm"]
         )
     for c in CONSUMABLES:
         out.writerow(["consumable", c, 1, CONSUMABLE_SPECS[c]])
