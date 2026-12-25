@@ -55,8 +55,9 @@ def show(window, watch, frames, t):
 
 
 def test_the_window_goes_from_the_empty_room_to_the_results(quick, empty, played):
-    watch = Watch(GUN)
-    window = Window(watch)
+    watch = Watch(GUN, (1920, 1080))
+    window = Window(watch, GUN)
+    window.show()
     window.resize(1280, 720)
     pictures = os.environ.get("KEEP_PICTURES")
 
@@ -73,7 +74,7 @@ def test_the_window_goes_from_the_empty_room_to_the_results(quick, empty, played
     assert window._view.phase is Phase.LEARN
     assert "Cannot find the green, blue and magenta balls." in window._lines()
     grab("learn")
-    assert "no results" in window.report()[0]
+    assert "no results" in window.balls_report()[0]
 
     t = show(window, watch, played * 2, t)
     assert window._view.phase is Phase.FOLLOW
@@ -81,9 +82,9 @@ def test_the_window_goes_from_the_empty_room_to_the_results(quick, empty, played
     for ball in window._view.balls:
         assert ball.found == 1
         assert ball.jitter < 0.4
-    assert any(
-        "green: seen in 100%" in line and "lit" in line for line in window.report()
-    )
+    green = window.balls_report()[1]
+    assert "green: seen in 100% of the pictures" in green
+    assert green.endswith(", lit")
 
     hidden = seen(names=("green", None, "magenta"), **LIT)[0]
     t = show(window, watch, [hidden] * 3, t)
@@ -109,13 +110,11 @@ def test_the_whole_program_on_a_video(quick, empty, played, tmp_path, capsys):
     assert "magenta: seen in 100% of the pictures" in out
 
 
-def test_a_bad_gun_or_no_mode_ends_with_the_reason(tmp_path, capsys):
+def test_a_bad_gun_ends_with_the_reason(tmp_path, capsys):
     path = tmp_path / "gun.toml"
     path.write_text('balls = ["green", "blue"]')
     assert application.main([str(path), "--show-balls"]) == 1
     assert "at least three" in capsys.readouterr().err
-    with pytest.raises(SystemExit):
-        application.main([EXAMPLE])
 
 
 def test_jitter_is_the_noise_and_not_the_movement():

@@ -21,25 +21,25 @@
 
 ## 4. Pose and calibration
 
-- [ ] 4.1 Work out the gun's pose from the balls, with sizes as a weak hint, choosing among candidates and rejecting poses that do not fit. Verify with tests up to 40° off axis, a false candidate, one of four balls hidden, and one of three hidden giving no pose.
-- [ ] 4.2 Fit screen, barrel line, distances, focal length and ball size together from the shots of two places. Verify with a simulated player: ruler 3 mm off, focal length 15% off and ball size 8% off give a median error under 10 mm still and under 15 mm after a 30 cm step.
-- [ ] 4.3 Refuse bad calibrations. Verify with tests: second place too close, shots that do not agree, and a distance far from the measured one named with both values.
-- [ ] 4.4 Write the session: targets from two places, then the blind check in two rounds, then free aim. A shot counts only with a steady aim and otherwise says why. Verify with a simulated player through all phases, and that the report has both rounds in the hand experiment's terms.
+- [x] 4.1 Work out the gun's pose from the balls, with sizes as a weak hint, choosing among candidates and rejecting poses that do not fit. Verify with tests up to 40° off axis, a false candidate, one of four balls hidden, and one of three hidden giving no pose.
+- [x] 4.2 Fit screen, barrel line, distances, focal length and ball size together from the shots of two places. Verify with a simulated player: ruler 3 mm off, focal length 15% off and ball size 8% off give a median error under 10 mm still and under 15 mm after a 30 cm step.
+- [x] 4.3 Refuse bad calibrations. Verify with tests: second place too close, shots that do not agree, and a distance far from the measured one named with both values.
+- [x] 4.4 Write the session: targets from two places, then the blind check in two rounds, then free aim. A shot counts only with a steady aim and otherwise says why. Verify with a simulated player through all phases, and that the report has both rounds in the hand experiment's terms.
 
 ## 5. Triggers
 
-- [ ] 5.1 Read the trigger keyboard with `evdev`: find it by vendor and product, take it exclusively, learn the trigger key, report press, release and a two-second hold of the other key. Verify with a fake device, including unplugging with the key down and plugging in again.
-- [ ] 5.2 When the keyboard may not be read, stop with the udev rule for its vendor and product. Document the rule in the README, with why not to join the `input` group. Verify a test for the message, and `udevadm verify` on the documented rule.
-- [ ] 5.3 Connect the voice trigger through `Ears`, alone or with the keyboard. Verify a shout during a hold changes nothing, and that a shot uses the aim from when the shout began.
+- [x] 5.1 Read the trigger keyboard with `evdev`: find it by vendor and product, take it exclusively, learn the trigger key, report press, release and a two-second hold of the other key. Verify with a fake device, including unplugging with the key down and plugging in again.
+- [x] 5.2 When the keyboard may not be read, stop with the udev rule for its vendor and product. Document the rule in the README, with why not to join the `input` group. Verify a test for the message, and `udevadm verify` on the documented rule.
+- [x] 5.3 Connect the voice trigger through `Ears`, alone or with the keyboard. Verify a shout during a hold changes nothing, and that a shot uses the aim from when the shout began.
 
 ## 6. The program
 
-- [ ] 6.1 Build the window: colour learning, calibration, check, report, free aim with shots drawn, and what is wrong when there is no aim. Verify offscreen on a drawn video with a fake trigger, with screenshots of each phase looked at.
-- [ ] 6.2 Add `--play`: hide the window after calibration, move the real cursor on the chosen screen, bring the window back on recalibration. Verify with a fake cursor that press, hold and release arrive, and that the button is up after a lost aim, Ctrl+C and an error.
-- [ ] 6.3 Finish the README: running it, options, triggers, what the report means, known limits. Verify every command in it runs as written, up to the point where hardware is needed.
+- [x] 6.1 Build the window: colour learning, calibration, check, report, free aim with shots drawn, and what is wrong when there is no aim. Verify offscreen on a drawn video with a fake trigger, with screenshots of each phase looked at.
+- [x] 6.2 Add `--play`: hide the window after calibration, move the real cursor on the chosen screen, bring the window back on recalibration. Verify with a fake cursor that press, hold and release arrive, and that the button is up after a lost aim, Ctrl+C and an error.
+- [x] 6.3 Finish the README: running it, options, triggers, what the report means, known limits. Verify every command in it runs as written, up to the point where hardware is needed.
 
 ## 7. Whole-experiment checks
 
-- [ ] 7.1 Run the tests of `experiments/balls`, `experiments/hand` and Boresight, and `ruff check` and `ruff format --check`. Verify all pass, and that nothing under `src/boresight/` or in the root `pyproject.toml` changed.
+- [x] 7.1 Run the tests of `experiments/balls`, `experiments/hand` and Boresight, and `ruff check` and `ruff format --check`. Verify all pass, and that nothing under `src/boresight/` or in the root `pyproject.toml` changed.
 - [ ] 7.2 With the player's real balls and webcam, run `--show-balls` and set the default exposure from it. Verify all balls stay found for a minute while the TV shows a bright, changing picture, and note the centre jitter in the README.
 - [ ] 7.3 With the real gun and TV, run calibration and both check rounds, by keyboard and by voice. Verify the README records the results beside the hand experiment's.

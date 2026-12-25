@@ -8,6 +8,7 @@ runs on a picture half that size.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations, product
 
@@ -232,17 +233,20 @@ def fits_gun(gun: Gun, spots: dict[str, Spot]) -> bool:
     return True
 
 
-def best_set(gun: Gun, found: dict[str, list[Spot]], cost=None) -> dict[str, Spot]:
-    """One spot a ball, as many as there are that fit the gun together."""
+def sets(gun: Gun, found: dict[str, list[Spot]], cost=None):
+    """Every choice of one spot a ball that fits the gun, with a key that is
+    lower for the better ones: more balls first, then rounder ones."""
     cost = cost or (lambda name, spot: -spot.round)
     names = [name for name in gun.names if found.get(name)]
-    best, best_key = {}, (0, 0.0)
     for picked in product(*([*found[name], None] for name in names)):
         spots = {n: s for n, s in zip(names, picked, strict=True) if s is not None}
-        key = (-len(spots), sum(cost(n, s) for n, s in spots.items()))
-        if key < best_key and fits_gun(gun, spots):
-            best, best_key = spots, key
-    return best
+        if fits_gun(gun, spots):
+            yield (-len(spots), sum(cost(n, s) for n, s in spots.items())), spots
+
+
+def best_set(gun: Gun, found: dict[str, list[Spot]], cost=None) -> dict[str, Spot]:
+    """One spot a ball, as many as there are that fit the gun together."""
+    return min(sets(gun, found, cost), key=lambda item: item[0])[1]
 
 
 class Learner:
@@ -408,8 +412,17 @@ class Finder:
 
     KEPT = 3  # candidates a colour
 
-    def __init__(self, gun: Gun, colours: list[Colour], room: np.ndarray) -> None:
-        self._gun = gun
+    def __init__(
+        self,
+        gun: Gun,
+        colours: list[Colour],
+        room: np.ndarray,
+        pick: Callable[[dict[str, list[Spot]]], tuple[dict[str, Spot], bool]]
+        | None = None,
+    ) -> None:
+        """`pick` chooses among the candidates, and says whether it is sure
+        of its choice. When it is not, the whole picture is searched."""
+        self._pick = pick or (lambda found: (best_set(gun, found), True))
         self._colours = {colour.name: colour for colour in colours}
         # Things in the room that look like a ball, and stay where they are.
         hsv = _hsv(room)
@@ -421,8 +434,8 @@ class Finder:
         """The balls in this picture, by name. A ball that cannot be seen is
         not in it."""
         found = {name: self._near(frame, self._colours[name]) for name in self._last}
-        spots = best_set(self._gun, found)
-        missing = [name for name in self._colours if name not in spots]
+        spots, sure = self._pick(found)
+        missing = [name for name in self._colours if not sure or name not in spots]
         if missing:
             hsv = _hsv(_shrink(frame))
             for name in missing:
@@ -432,8 +445,15 @@ class Finder:
                     for blob in self._search(hsv, colour)
                     if not self._in_room(name, blob)
                 ]
-                found[name] = self._fit(frame, colour, blobs)
-            spots = best_set(self._gun, found)
+                # What was near goes first, and is not listed twice.
+                near = found.get(name, [])
+                far = [
+                    spot
+                    for spot in self._fit(frame, colour, blobs)
+                    if all(np.hypot(spot.x - n.x, spot.y - n.y) > n.r for n in near)
+                ]
+                found[name] = near + far
+            spots, _ = self._pick(found)
         self._before, self._last = self._last, spots
         return spots
 

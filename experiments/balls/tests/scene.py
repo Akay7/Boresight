@@ -1,7 +1,8 @@
 """Draws what the webcam sees: a room, a player, and a gun with balls.
 
-Lengths are in mm. The world is seen from the middle of the TV: x right,
-y down, z towards the player, as somebody facing the player would say it.
+Lengths are in mm. The world is seen from the middle of the TV, looking at
+the player as the webcam does: x right, y down, z towards the player. The
+player faces the other way, so the TV's left side for them is at positive x.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import numpy as np
 
 TV = np.array([1210.0, 680.0])  # 55 inches
 BALL_MM = 40.0
+BARREL_MM = 30.0
 SIZE = (1920, 1080)
 FOCAL = 1370.0  # px, a 70 degree webcam
 
@@ -60,14 +62,17 @@ class Webcam:
 
 
 def aimed(shape, target, muzzle, roll=0.0) -> np.ndarray:
-    """The balls of a gun at `muzzle` that points at a place on the TV."""
-    spot = np.array([*((np.asarray(target) - 0.5) * TV), 0.0])
+    """The balls of a gun at `muzzle` that points at a place on the TV, as
+    the player sees it: (0, 0) is the top left. The barrel is 30 mm below the
+    muzzle ball."""
+    spot = np.array([(0.5 - target[0]) * TV[0], (target[1] - 0.5) * TV[1], 0.0])
     back = np.asarray(muzzle, float) - spot
     back /= np.linalg.norm(back)
     right = np.cross([0, 1, 0], back)
     right /= np.linalg.norm(right)
     axes = np.stack([right, np.cross(back, right), back], axis=1)
-    return np.asarray(shape) @ (axes @ turned(0, 0, roll)).T + muzzle
+    balls = np.asarray(shape) - [0, BARREL_MM, 0]
+    return balls @ (axes @ turned(0, 0, roll)).T + muzzle
 
 
 def room(size=SIZE, light: float = 1.0, extra=()) -> np.ndarray:

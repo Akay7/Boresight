@@ -60,7 +60,7 @@ Alternatives: a mode inside the hand program would mix two kinds of calibration 
 
 ### Gun description: distances, not coordinates
 
-A TOML file with the ball diameter, the colour names, the muzzle ball and every pair's distance. A ruler measures distances easily and coordinates badly. Three distances fix a triangle completely. Four balls have a mirror image with the same distances, so calibration tries both and keeps the one that fits.
+A TOML file with the ball diameter, the colour names, the muzzle ball and every pair's distance. A ruler measures distances easily and coordinates badly. Three distances fix a triangle completely. Four balls have a mirror image with the same distances. Any three of them fit both, so the tracker remembers which one fits when all four are seen, and calibration tries both and keeps the better one.
 
 Learning the shape by waving the gun would avoid the ruler. In simulation it came out 10 to 20 mm wrong when the apparent ball size was 8% off, which is far worse than a ruler, so it is not used.
 
@@ -90,6 +90,8 @@ Five targets (centre and near the corners) from each of two places at least 30 c
 - the screen's position and rotation relative to the webcam,
 - the barrel line in the gun,
 - corrections to the measured distances, the focal length and the apparent ball size, each held near its starting value.
+
+The screen's place and the barrel line are held near the usual ones too, as strongly as they are known: ten shots by a player who sights 10 mm off do not settle them alone. In simulation this took the error after a step aside from about 12 mm to about 8 mm.
 
 The table shows why both parts matter: without the corrections 3 mm on the ruler costs 25 mm of aim after a step aside, and with one place a player who sights 20 mm off gets errors above 20 cm. A focal length 15% off gave the same result as the right one, so the program starts from a typical 70° view and needs no lens calibration. SciPy does the fitting. It has wheels for Python 3.14.
 
