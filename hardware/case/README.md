@@ -400,14 +400,16 @@ With Python and uv:
 ## The small gun
 
 A second, much simpler gun for a child's hand, separate from the modular
-one: the ESP32-CAM in the nose, a Cherry MX switch with any 1u keycap as
-the trigger, two spare buttons on the left side under the thumb, and a
-USB cable for power out of the bottom of the grip. No battery, hub,
+one: the ESP32-CAM in the nose, three Cherry MX switches with 1u keycaps
+(the trigger, and two spare buttons on the left side under the thumb) and
+a USB cable for power out of the bottom of the grip. No battery, hub,
 power switch, plug or screw. It is two halves glued together, in the
 Drifter look: a wild west revolver with a fluted cylinder, a claw hammer
-and alien veins, every point rounded to 4 mm or more. It is 127 mm long,
-104 mm tall and 33 mm thick, with a 46 mm reach to the trigger (60 to
-70 mm on the modular gun).
+and alien veins, its outline rounded to 4 mm or more. It is 127 mm long,
+104 mm tall and 34 mm wide, with a 46 mm reach to the trigger (60 to
+70 mm on the modular gun). The spare buttons sit in wells in the side:
+with a keycap 8 mm tall, 0.9 mm of it stands out, and it takes its full
+4 mm of travel.
 
     uv run boresight-case build-small --out dist
     uv run boresight-case build-small my-printer.toml --out dist   # only [printer] is read
@@ -417,43 +419,82 @@ This writes `dist/small-esp32-cam/`: `parts/small-left.stl` and
 wiring table, and `exploded.svg`. `build --all` writes it too, so it is in
 the CI artifact.
 
-**Print** both halves as exported: each lies on its flat outer side with
-the seam face up, so every pocket and groove opens upward and nothing
-needs support. PETG is better than PLA: the board is sealed in and runs
-warm. For the Drifter look, start in a wood-fill filament and change to
-glow-in-the-dark at 0.8 mm; the lines, eyes and chamfered edges then glow.
+**Print** both halves as exported, with supports off: each lies on its
+flat outer side with the seam face up. The pockets and grooves open
+upward, and the button wells open onto the bed.
 
-**Wire** before you close it. Every wire is soldered, with no plugs:
+One colour: PETG, which takes the board's warmth better than PLA. For
+the Drifter look, use two PLA filaments (never PLA with PETG, they do
+not bond): start each half in wood-fill, change to glow-in-the-dark at
+0.8 mm and back to wood-fill at 3.0 mm. The cut lines, the eyes and the
+chamfered edges then glow, for up to 15 g of glow filament a half. Keep
+a PLA gun out of hot cars and direct sun.
 
-- the trigger switch between IO13 and GND, which is the firmware's
-  trigger pin;
+**Wiring.** Every wire is soldered, with no plugs:
+
+- the trigger switch between IO13 and GND: IO13 is the firmware's trigger pin;
 - the spare buttons between IO14 and GND and between IO15 and GND;
-- the cable's red core to 5V and its black core to GND, its other cores
-  cut back.
+- the cable's red core to 5V and its black core to GND.
 
-The wiring table in `bom.md` gives each wire's cut length. Each wire lies
-in its own groove in the left half, and the right half closes it into a
-tube. The cable runs a zigzag up the grip that keeps a pull from reaching
-the board.
+One GND wire runs from the board to button A, on to button B and on to
+the trigger switch. The wiring table in `bom.md` gives each wire's ends
+and cut length. The wires lie in grooves in the left half, up to three
+together, and pass through the switch pockets between them; the right
+half closes over them. The cable runs up the grip, through the trigger
+guard and up behind the board. Hot glue in two wells in the grip locks it
+to the left half, so a pull does not reach the board.
 
 **Assemble** in this order:
 
-1. Flash the ESP32-CAM through its header first: once the gun is closed,
-   only over-the-air updates reach it.
-2. Solder the wires, lay everything into the left half, and close the
-   halves dry on their three pegs.
-3. Plug the cable in and check the stream, the trigger, and that holding
-   the trigger while you plug in opens setup mode.
-4. Only then glue the seam faces, close the halves and tape or clamp them
-   until the glue cures. Tape round the grip gives small hands a better
-   hold. Once glued the gun is sealed, and a fault means a new pair of
-   halves.
+1. Print the fit coupon and try a switch in its 14 mm cut-out, then
+   print both halves. If a switch is tight, file the cut-out: the
+   clearance setting does not change it.
+2. Flash the ESP32-CAM through its header, before anything is soldered
+   to it. Then release GPIO0 and power it with 5 V on its 5V pin (an
+   adapter's 3.3 V browns out here): a new board opens its setup
+   network, Boresight-XXXX, by itself. Join it, enter your Wi-Fi, save,
+   and check that the stream shows.
+3. Push the two bare side switches into the left half from outside until
+   their clips snap, and put their keycaps on. They cannot go in once
+   they are wired.
+4. On the bench, cut the wires to the lengths in the wiring table.
+   Solder the header ends of the trigger, button A, button B and GND 1
+   wires, the cable's red core to 5V and its black core to GND, and the
+   trigger switch's two wires (trigger and GND 3). Solder on the side of
+   each pin, not over its tip, and cut the cable's other cores back.
+5. Lay the board, the trigger switch with its keycap, the cable and the
+   wires into the left half, propped so that it does not rock on the
+   keycaps. Fill the two wells round the cable in the grip with hot
+   glue, level with the seam: that is what holds the cable against a
+   pull.
+6. Solder the loose ends to the side switches' pins, which stand up out
+   of the open half. Button A: its own wire on one pin, GND 1 and GND 2
+   on the other. Button B: its own wire on one pin, GND 2 and GND 3 on
+   the other. Be quick, and keep the iron off the plastic.
+7. With the cable unplugged, check with a multimeter that IO13, IO14 and
+   IO15 each connect to GND only while their button is pressed. Nothing
+   else tests the two side buttons.
+8. Close the halves dry on their pegs, plug the cable in, and check the
+   stream and the trigger. Then unplug it, hold the trigger, plug it in
+   and keep holding for 5 seconds: the Boresight-XXXX network must
+   appear. That is the only way back into a sealed gun.
+9. Open the halves and glue the seam faces only, with 2-part epoxy: stay
+   2 mm from the board and switch pockets, and run a thin line 1 mm from
+   the wire and cable grooves. Close them on the pegs and clamp or tape
+   them until the glue has cured. Tape round the grip gives small hands
+   a better hold.
 
-The spare buttons do nothing yet: they wait for a firmware change that
-gives them actions. Today's firmware also refuses IO15 as a button pin.
-IO15 is a boot strap, but a button to GND is harmless at power-on: pressed,
-it only silences the boot log. A child should play with an adult nearby,
-on a cable no longer than it needs to be.
+**Good to know:**
+
+- The two spare buttons do nothing until a firmware change gives them
+  actions, and today's firmware refuses IO15 as a button pin. Either
+  button pressed at power-on is harmless: IO15 held low only silences
+  the chip's own boot messages.
+- The trigger's GND runs through both side buttons' pins, so a bad joint
+  there stops the trigger too.
+- Once glued, the gun is sealed: a fault means a new pair of halves.
+- A child should use the gun with an adult nearby, on a cable no longer
+  than needed.
 
 ## What only a printed gun can confirm
 
@@ -618,12 +659,19 @@ disagrees. Each item names the scenario of the specification it confirms.
 
 **The small gun**
 
-- [ ] Both halves print as exported with supports off, in PETG (*Slicing
-  with supports off*)
-- [ ] Closed dry: the stream shows, the trigger fires, and setup opens
-  with the trigger held at power-on (*Setup mode still opens*)
-- [ ] Closed dry, nothing rattles, and the keycap and both buttons press
-  freely (*Nothing rattles*, *Full travel*)
+Items without a scenario are bench checks from the change's task list.
+
+- [ ] Both halves print as exported with supports off (*Slicing with
+  supports off*)
+- [ ] The side switches snap in from outside, and their wires solder in
+  place without marking the plastic (*Building it in order*)
+- [ ] Each button connects its pin to GND only while pressed, before
+  gluing (*A bad joint is found before the glue*)
+- [ ] Closed dry, with Wi-Fi already set up: the stream shows, the trigger
+  fires, and the trigger held for 5 seconds from power-on opens setup
+  (*Setup mode still opens*)
+- [ ] Closed dry, nothing rattles, and all three keycaps press freely
+  (*Nothing rattles*, *Full travel*)
 - [ ] Glued, after 30 minutes of streaming, the shell is no more than
   15 °C above the room: ____ °C
 - [ ] Glued, a 30 N pull on the cable below the grip leaves the board

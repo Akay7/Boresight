@@ -10,8 +10,8 @@ proposal.md, Why), but its lower layers do. The small gun reuses:
 - `mesh` and `checks`, for bed fit, overhangs, interference and overlaps;
 - `model`, for the `Printed`, `Bought` and `Module` types;
 - `vendor`, which already models the ESP32-CAM with its header and antenna
-  box, the OV2640 with its view angles, the MX switch with its 14 mm
-  cut-out and 4 mm travel, and the 6×6 tactile switches;
+  box, the OV2640 with its view angles, and the MX switch with its 14 mm
+  cut-out and 4 mm travel;
 - `Printer`, for the bed and clearance;
 - `export.write_mesh`.
 
@@ -27,6 +27,7 @@ action yet.
   settings;
 - two printed parts;
 - every wire laid into an open groove, never threaded through a hole;
+- an order of assembly that is checked on the model, not only written;
 - everything held by the closed, glued halves.
 
 **Non-Goals:**
@@ -49,7 +50,7 @@ The code goes in `boresight_case.small`:
 - `body`: the two halves;
 - `assembly`: the bought parts placed and the wire paths;
 - `checks`: the hand, travel, antenna and wire checks;
-- `bom`: the parts list, wiring table and assembly order.
+- `output`: the files written, with the parts list, wiring table and assembly order.
 
 The modular `Assembly`, `Config`, `bom` and `catalog` are built around
 bones, kits, drawers and bolts. Bending them to cover a two-part gun would
@@ -63,7 +64,7 @@ would mean nothing for it.
 ### Layout (x forward, y left, z up, in mm; seam on y = 0)
 
 **Overall:** about 110–128 long and 90–105 tall, depending on the look, and
-33 wide everywhere. Each half lies flat on its side to print, so the gun
+33 wide everywhere (33.9 over the side keycaps). Each half lies flat on its side to print, so the gun
 is one thickness throughout, and the 27 mm board sets it.
 
 **Nose:**
@@ -101,11 +102,15 @@ x −75.
 - The chin and the grip leave a 25 mm gap for the finger.
 
 **Spare buttons:**
-- Two `tact-13` switches (6×6 mm with a 13 mm stem) on the left face of
-  the frame, at x −60 and −50 and z −13: about 18 and 28 mm forward of the
-  grip's back and 13 mm above the grip.
-- A 5 mm stem can't reach out through the 16.5 mm half and stand 1 mm
-  proud. The 13 mm stem can, and it leaves an 8 mm wall round it.
+- Two more MX switches, each with a standard 1u keycap, on the left side of
+  the frame at x −62.5 and −40 and z −13. That is about 15 and 38 mm
+  forward of the grip's back and 13 mm above the grip.
+- Each sits in a well 18.5 mm square, so only the top 0.9 mm of its keycap
+  stands out and the gun stays 34 mm wide. The well is deep enough to take
+  the keycap's 4 mm travel.
+- The switch's plate is 1.5 mm of the left half, 2.8 mm from the seam. The
+  switch's body and pins reach across the seam into a pocket in the right
+  half, and the wires come to the pins inside that pocket.
 
 Each figure above is a target the checks hold to the spec's limits. They
 are not hard-coded results.
@@ -119,8 +124,9 @@ its outline. The insides set only the limits:
 - the envelope.
 
 Decoration is lines cut 0.8 mm into the outer faces, at least 1 mm wide.
-One filament change at 0.8 mm shows the second colour in the lines and
-the chamfers.
+A filament change at 0.8 mm, and a change back at 3.0 mm, shows the second
+colour in the lines and the chamfers. Without the change back, about 96%
+of each half would print in the second filament.
 
 **The chosen look is Drifter, softened:** a wild west revolver with alien
 details. Its 1:1 sketch, with the outline paths in mm, is `sketches/drifter.html`
@@ -135,9 +141,9 @@ in this change.
   - low vertebra bumps along the top;
   - veins through the grip;
   - two oval eyes.
-- **How it prints:** wood-fill filament for the faces, then one change at
-  0.8 mm to glow-in-the-dark filament, which shows in the lines, the eyes
-  and the chamfers.
+- **How it prints:** wood-fill PLA for the faces, glow-in-the-dark PLA
+  from 0.8 to 3.0 mm, which shows in the lines, the eyes and the chamfers,
+  then wood-fill again. Both must be PLA: PLA and PETG do not bond.
 - **Softened for small hands:**
   - no tip or corner on the outline is rounded less than 4 mm;
   - the vertebrae are smooth, with no notch between them;
@@ -161,9 +167,9 @@ edges to 5 mm.
 
 ### Printed on the outer side, seam up
 Each half lies on its flat outer side. Its pockets, grooves and peg holes
-all open upward from the seam face, so nothing has a roof. Holes through
-the outer side, for the button stems, are vertical in print. Each edge
-on the bed has a 45° chamfer.
+open upward from the seam face. The two keycap wells open onto the bed;
+they narrow by a 45° step and a 1 mm ledge, so they need no support. Each
+edge on the bed has a 45° chamfer.
 
 *Alternative:* printing on the seam face, so the outside is the top surface.
 This was rejected because every pocket would then be a roof over air.
@@ -171,8 +177,11 @@ This was rejected because every pocket would then be a roof over air.
 The cost is flat sides, which suit a toy blaster.
 
 ### Joined by glue; pegs only line the halves up
-- **Glue:** gel CA or 2-part epoxy, on the seam faces only. Glue stays at
-  least 2 mm from any pocket.
+- **Glue:** 2-part epoxy, on the seam faces only. Super glue is out: its
+  fumes can haze the camera's lens and foul the switches in a sealed gun.
+  It stays 2 mm from the board and switch pockets and
+  1 mm from the wire and cable grooves. The strips beside the cable in the
+  trigger guard are 2.25 mm wide, so each keeps a 1.25 mm glue line.
 - **Tape:** optional grip or electrical tape round the grip. It holds the
   halves while the glue cures and gives small hands a better grip.
 - **Pegs:** three 3 mm pegs on the right half (rising in print) go into
@@ -197,11 +206,19 @@ are trapped behind the front wall.
   one half.
 - A press bears on the lip's edges.
 
-**The tactile buttons:**
-- Each sits in a pocket in the left half, against the outer wall, with its
-  stem through that wall.
-- A boss on the right half rises across the seam and backs the switch's
-  body, so a press bears on printed plastic and not on the solder joints.
+**The side switches:**
+- Each is held like the trigger: its housing rests on a 1.5 mm plate round
+  a 14 mm cut-out, and its clips catch behind the plate.
+- Toward the outside, the well and the hole for the housing open onto the
+  bed when the half prints. So the housing rests on a ledge 1 mm wide,
+  which prints as a short overhang off the wall; the spec allows ledges up
+  to 1.5 mm.
+- It goes in from outside, before it is wired: a wired switch cannot
+  pass the cut-out with its wires joined to the board and the other
+  switches. Its pins stand 7 mm out of the left half's seam face, where
+  its wires are soldered in place.
+- Between the hole for the housing (16.1 mm) and the keycap's well
+  (18.5 mm), the step is a 45° slope, so it needs no allowance.
 
 All these fits come from `Printer.clearance`.
 
@@ -209,8 +226,13 @@ All these fits come from `Printer.clearance`.
 - **The grooves:** each wire, or bundle, has a U-groove wholly in the left
   half, open at the seam face. The flat right half closes it.
 - **The paths:** polylines in `assembly` with a 4 mm minimum bend radius.
-- **Tube width:** the bundle's diameter plus the clearance. The wires are
-  26 AWG silicone (1.4 mm), and a bundle is sized as √n wires.
+- **Tube width:** the circle round the wires lying side by side, plus the
+  clearance, for wire up to 1.6 mm across (26 AWG silicone varies from
+  about 1.3 to 1.6 mm).
+- **Mouths:** where shared wires enter a side switch's pocket, the plate
+  leaves the left half only 1.3 mm deep, so the right half has a 2.5 mm
+  recess for them there.
+- **Solder room:** 1.5 mm beyond the pins of all three switches.
 - **Cut lengths:** each wire's path plus 10 mm, rounded up to 5 mm.
 
 **The wires:**
@@ -228,17 +250,28 @@ The board is turned antenna-down, so the 5V row is on the gun's right
 (−y) and the 3V3 row on its left. The wires cross the bay from the
 grooves to the pins.
 
-Button B's wire passes through button A's pocket, over the boss behind
-it. The trigger's two wires come over the top of the switch's body,
-inside a pocket that is 1.5 mm taller there, to its pins.
+The side switches' pockets are 2 mm taller and wider than their bodies.
+Their wires run over the bodies to the pins: button B's wire passes
+through button A's pocket that way. The trigger's two wires come over the
+top of its switch's body, inside a pocket that is 1.5 mm taller there, to
+its pins. The trigger's own groove runs under button A's pocket, above the
+trigger opening.
 
 All these pins are at the camera end, away from the antenna. The cable's
 data cores are cut back.
 
-The cable's tube enters at the grip's bottom face. It makes two 90° turns
-inside the grip, rises up the grip's middle behind the switch, and runs
-along the top of the frame over the buttons to the bay. It is a press fit
-on the cable's jacket.
+The cable's tube enters at the grip's bottom face, runs up the grip's
+middle, forward through the trigger guard and up the chin behind the
+board, into the bottom of the bay. Its bends total 195° at a 10 mm radius,
+2.5 times the jacket. An earlier S-bend in the grip at a 4 mm radius was
+too tight for a real cable. Two 9 × 8 × 6 mm wells round it in the grip,
+in the left half, take hot glue: the press fit alone does not grip a cable
+under 3.9 mm. The glue goes in before the dry test, and since the closed
+half traps it, it holds even if it softens. The frame has no
+room left for it beside the side switches.
+
+On its way up the chin it stays 12.5 mm from the antenna. It is a press
+fit on the cable's jacket.
 
 ### Checks, in tests and at build time
 These are the spec's requirements, run on the built meshes:
@@ -261,6 +294,11 @@ These are the spec's requirements, run on the built meshes:
   - metal within 10 mm of the antenna box from `vendor.ESP32_ANTENNA`.
 - **Hand size:** reach, grip length, girth and the envelope, measured on
   the model.
+- **Switches and wires:** each switch without its clips clears both
+  halves, with solder room beyond its pins, and a ball as wide as each
+  bundle passes its mouth.
+- **Assembly order:** each part slides from its open side to its place past
+  the parts already fitted, and the right half closes over them all.
 
 `build-small` runs the same checks and fails, naming the part, if any of
 them fails.
@@ -278,15 +316,22 @@ file. It writes:
 `build --all` calls the same builder into `<out>/small-esp32-cam/`, so CI
 needs no new step.
 
-### Assembly order (written into the parts list)
-1. Flash the ESP32-CAM through its header with the USB-serial programmer.
-2. Cut the wires and solder them: the GND chain through the switches,
-   then the board's pins, then the cable.
-3. Lay everything into the left half.
-4. Close the halves dry on the pegs, power up, and check the stream, the
-   trigger and setup mode (holding the trigger at boot).
-5. Open the halves, glue the seam faces, close them, and tape or clamp
-   until the glue cures.
+### Assembly order
+The steps are in `small/output.py` (`ASSEMBLY_ORDER`), written into the
+parts list; the README gives the same words, and a test compares them. In
+short:
+1. Coupon, print.
+2. Flash the board, set up its Wi-Fi, check the stream.
+3. Push the bare side switches in from outside.
+4. Solder the header, the cable and the trigger switch on the bench.
+5. Lay everything into the left half.
+6. Solder the side switches in place.
+7. Check all three buttons with a multimeter: the firmware ignores the
+   spare ones, so nothing else would show a bad joint.
+8. Close dry; check the stream, the trigger and the 5-second hold that
+   opens setup. It proves something only because Wi-Fi was set in step 2:
+   a board without it opens setup anyway.
+9. Glue.
 
 ## Risks / Trade-offs
 
@@ -302,7 +347,7 @@ needs no new step.
   capacitor would be a follow-up and an extra part, so that's the user's
   call.
 - **Not repairable once glued.**
-  → The dry test comes before the glue. A new pair of halves is about 50 g
+  → The dry test comes before the glue. A new pair of halves is about 90 g
   and 3 hours of printing, and the bought parts survive only if you cut
   the halves apart.
 - **Estimated board dimensions:** the camera's and parts' positions on the
@@ -320,10 +365,11 @@ needs no new step.
 - **A cable on a child's toy.**
   → The README asks for adult supervision and a cable no longer than
   needed.
-- **Keycap profiles differ in height,** which moves the reach by about
-  2 mm.
-  → The layout uses a typical Cherry-profile height. The 42–50 mm window
-  covers OEM, Cherry and DSA keycaps.
+- **Keycap profiles differ in height,** which moves the reach and how far
+  the side keycaps stand out.
+  → The layout uses a cap 8 mm tall. The 42–50 mm reach window leaves
+  about 3.6 mm below and 4.4 mm above it for the trigger's cap. The side
+  buttons need a cap about 8 mm tall, and the parts list says so.
 
 ## Migration Plan
 

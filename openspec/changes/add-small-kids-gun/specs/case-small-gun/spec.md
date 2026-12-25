@@ -12,16 +12,16 @@ cable, with every wire inside, printed without support.
 The small gun SHALL contain exactly:
 - an AI-Thinker ESP32-CAM;
 - one plate-mount MX switch with a standard 1u keycap as the trigger;
-- two 6×6 mm tactile switches as spare buttons;
+- two more plate-mount MX switches, each with a standard 1u keycap, as spare buttons;
 - a USB power cable;
-- wire, glue, and optionally tape.
+- wire, glue, hot glue, and optionally tape.
 
 It SHALL have no battery, regulator, hub board, power switch, plug or socket.
 
 #### Scenario: The parts list
 - **WHEN** the small gun is built
 - **THEN** its parts list names the two printed halves and, to buy, only
-  the board, the switch, its keycap, the two buttons and the cable, plus
+  the board, three MX switches with their keycaps and the cable, plus
   wire, glue and tape as consumables
 
 #### Scenario: A part outside the list
@@ -42,9 +42,10 @@ The small gun SHALL be sized for a hand of about 6 to 10 years old:
 ### Requirement: The small gun is two halves that print without support
 The body SHALL be two halves split down its middle. Each SHALL be
 exported lying on its outer side with the seam face up, so that every
-pocket, groove and hole opens upward or runs vertically. In that
+pocket and groove opens upward, or opens onto the bed. In that
 orientation, no downward face SHALL be steeper than 45° from vertical,
-except bridges no longer than 10 mm and the faces on the bed.
+except bridges no longer than 10 mm, ledges no wider than 1.5 mm (where a
+switch's housing rests on its plate) and the faces on the bed.
 
 #### Scenario: Slicing with supports off
 - **WHEN** either half is sliced with supports disabled
@@ -89,10 +90,10 @@ holes in the other, only to line the halves up while the glue sets.
 Once the halves are closed, each of the following SHALL sit in pockets that hold it on every side:
 - the board;
 - the trigger switch;
-- the two buttons;
+- the two spare buttons' switches;
 - the cable.
 
-Each SHALL be able to move no more than the clearance setting, with no glue on any of them. A switch's own mounting clips may grip its cut-out.
+Each SHALL be able to move no more than the clearance setting, with no glue on the board or a switch. A switch's own mounting clips may grip its cut-out.
 
 #### Scenario: Nothing rattles
 - **WHEN** each enclosed part is moved 1 mm in any direction from where
@@ -105,11 +106,17 @@ Each SHALL be able to move no more than the clearance setting, with no glue on a
   not on the board or a wire
 
 ### Requirement: Every wire runs inside the body
-Every wire SHALL run from where it is soldered to where it ends inside a tube formed by grooves in the two seam faces. No wire SHALL be outside the body except the cable below the grip. Each tube SHALL be at least the wire's diameter plus the clearance setting wide, with no bend tighter than a 4 mm radius.
+Every wire SHALL run from where it is soldered to where it ends inside a tube formed by grooves in the two seam faces. No wire SHALL be outside the body except the cable below the grip. Each tube SHALL hold every wire that shares it side by side, plus the clearance setting, for wire up to 1.6 mm across. No wire SHALL bend tighter than a 4 mm radius.
 
 #### Scenario: Wires in their tubes
 - **WHEN** each wire's path is checked against the closed halves
 - **THEN** it lies wholly inside its tube and touches no other part
+
+#### Scenario: Wires that share a groove
+- **WHEN** the wires that share a groove go from it into a side switch's
+  pocket
+- **THEN** the opening passes all of them together, and a build in which
+  it does not fails
 
 #### Scenario: A wire laid in its groove
 - **WHEN** a builder lays the wires before closing the halves
@@ -117,7 +124,7 @@ Every wire SHALL run from where it is soldered to where it ends inside a tube fo
   no wire has to be threaded through a closed hole
 
 ### Requirement: The cable leaves the bottom of the grip and cannot pull out
-The USB cable SHALL enter the gun through the bottom of the grip and run to the board in a tube with at least two 90° turns. With the glue, that path SHALL keep a pull on the cable from reaching the solder joints.
+The USB cable SHALL enter the gun through the bottom of the grip and run to the board in a tube whose bends total at least 180°, none tighter than a 10 mm radius. Hot glue in at least two wells in the grip SHALL lock its jacket to one half, so that a pull does not reach the solder joints whatever the cable's diameter.
 
 #### Scenario: The cable's path
 - **WHEN** the cable's path is checked on the model
@@ -127,6 +134,26 @@ The USB cable SHALL enter the gun through the bottom of the grip and run to the 
 #### Scenario: A pull on the cable
 - **WHEN** a glued gun's cable is pulled with 30 N below the grip
 - **THEN** the board keeps power and the cable does not move in its tube
+
+### Requirement: The small gun can be put together as its steps say
+The parts list SHALL give the assembly order, and every part SHALL be able to go in, in that order, in a straight line from an open side. The side switches SHALL go in bare, before anything is soldered to them, and their pins SHALL be within reach of an iron from the open seam side. The README SHALL give the same steps.
+
+#### Scenario: Building it in order
+- **WHEN** each part is moved into its place on the model, in the order
+  the steps give
+- **THEN** it meets no half and no part already fitted, and the right half
+  closes over them all
+
+#### Scenario: A switch that does not fit
+- **WHEN** a switch's cut-out is made smaller than the switch, or the room
+  beyond its pins is filled
+- **THEN** the build fails, naming the switch and the half
+
+#### Scenario: A bad joint is found before the glue
+- **WHEN** a builder follows the steps with a bad joint on either spare
+  button, the trigger or the cable
+- **THEN** the multimeter check or the dry test finds it before the step
+  that glues the halves
 
 ### Requirement: The small gun uses the existing pins
 The wiring SHALL be:
@@ -146,7 +173,7 @@ No other pin SHALL be wired. Every wire SHALL solder to the header pins at the b
 - **THEN** the unchanged firmware opens setup mode as on any other gun
 
 ### Requirement: The spare buttons are on the left side
-Both spare buttons SHALL be on the left side, above the grip, within reach of a right hand's thumb. Each SHALL stand 0.8–1.5 mm proud of the side, and its full travel SHALL clear the body. Until the firmware gives them actions, pressing them SHALL do nothing.
+Both spare buttons SHALL be on the left side, above the grip, within reach of a right hand's thumb. Each SHALL be an MX switch sunk in a well in the side, with only its keycap's top 0.8–1.5 mm proud of the side. Its full travel SHALL clear the body. Until the firmware gives them actions, pressing them SHALL do nothing.
 
 #### Scenario: Buttons within the thumb's reach
 - **WHEN** the buttons' positions are measured on the model
@@ -168,8 +195,7 @@ the top and the antenna at the bottom.
 
 ### Requirement: Metal stays clear of the antenna
 No metal part SHALL be within 10 mm of the ESP32-CAM's antenna:
-- the switch;
-- the buttons;
+- the three switches;
 - any wire or the cable.
 
 #### Scenario: The antenna zone
@@ -177,11 +203,11 @@ No metal part SHALL be within 10 mm of the ESP32-CAM's antenna:
 - **THEN** no switch, button, wire or cable is in the zone
 
 ### Requirement: The trigger and buttons move freely
-The keycap's full travel, and each spare button's, SHALL clear both
-halves and every other part.
+Each of the three keycaps' full travel SHALL clear both halves and every
+other part.
 
 #### Scenario: Full travel
-- **WHEN** the keycap and each button are swept through their travel
+- **WHEN** each keycap is swept through its travel
 - **THEN** the sweep touches no printed part
 
 ### Requirement: One command builds the small gun

@@ -220,6 +220,8 @@ HAND_CHECKED = (
     "Setup mode still opens",
     "Nothing rattles",
     "Full travel",
+    "Building it in order",
+    "A bad joint is found before the glue",
     "A pull on the cable",
 )
 
@@ -256,3 +258,22 @@ def test_the_small_gun_section_matches_its_build(tmp_path):
     block = kconfig[kconfig.index("config BORESIGHT_TRIGGER_GPIO") :]
     default = re.search(r"default (\d+)", block).group(1)
     assert f"IO{default} and GND" in text
+
+
+def test_the_small_guns_steps_are_the_parts_lists():
+    """The README and bom.md give the same steps, notes and filament."""
+    from boresight_case.small.output import ASSEMBLY_ORDER, COLOURS, NOTES
+
+    text = " ".join(section("The small gun").split())
+    for n, step in enumerate(ASSEMBLY_ORDER, 1):
+        assert f"{n}. {step}" in text, step
+    for words in (*NOTES, COLOURS):
+        assert words in text, words
+
+
+def test_the_small_guns_setup_hold_is_the_firmwares():
+    from boresight_case.small.output import ASSEMBLY_ORDER
+
+    setup = (REPO / "firmware/boresight-cam/main/setup.c").read_text()
+    ms = int(re.search(r"#define HOLD_MS (\d+)u", setup).group(1))
+    assert f"holding for {ms // 1000} seconds" in " ".join(ASSEMBLY_ORDER)

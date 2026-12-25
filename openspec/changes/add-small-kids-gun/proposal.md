@@ -15,20 +15,22 @@ few parts, nothing to come loose, and quick to print.
     and the antenna at the bottom (as in the modular nose);
   - a **Cherry MX switch with a standard 1u keycap** as the trigger, pressed
     straight back by the finger;
-  - **two spare buttons** (6×6 mm tactile switches) on the left side for a
-    right-handed thumb, wired to IO14 and IO15 for actions to come;
+  - **two spare buttons** on the left side for a right-handed thumb: two
+    more Cherry MX switches with 1u keycaps, sunk in wells so only the top
+    of each keycap stands out, wired to IO14 and IO15 for actions to come;
   - **power only through a USB cable** that leaves the bottom of the grip;
     no battery, regulator, hub, power switch or plugs.
 - **Two halves, glued.** The body is split down the middle. Each half
-  prints lying on its flat outer side with the seam face up, so every
-  pocket and groove opens upward and nothing needs support. The halves are
+  prints lying on its flat outer side with the seam face up, so the
+  pockets and grooves open upward and nothing needs support. The halves are
   glued along the seam; the grip can also be wrapped in tape. There are no
   screws, nuts or printed clips. Once glued the gun is sealed and is not
   meant to be opened.
 - **Wires run inside.** Grooves in the seam face close into tubes when the
   halves meet. Wires solder straight to the board's header pins and the
-  switches, with no plugs. The cable runs a zigzag in the grip, which
-  together with the glue keeps it from pulling out.
+  switches, with no plugs. The cable bends through the grip, the trigger
+  guard and the chin, which together with the glue keeps it from pulling
+  out.
 - **Build and checks**: `boresight-case build-small` writes the two halves
   (STL and 3MF, in print orientation), a parts list with the wiring table,
   and an exploded view. `build --all` and CI publish it too. Checks:

@@ -958,7 +958,8 @@ VENDOR: dict[str, VendorPart] = {
         ),
         VendorPart(
             "keycap-1u",
-            "1u keycap for an MX stem, Cherry, OEM or DSA profile, any colour",
+            "1u keycap for an MX stem, at most 18.2 mm square; about 8 mm tall for "
+            "the side buttons (a taller one stands out more), any for the trigger",
             "listing: typical 1u Cherry-profile keycap, 18 x 18 mm, 8 mm tall",
             _keycap,
             functional=True,
@@ -1187,8 +1188,10 @@ CONSUMABLES = {
     "pi-ribbon": "Pi Zero camera cable (22-way to 15-way), 38 mm",
     "hookup-wire": "24 AWG stranded hook-up wire, about 1 m in two colours",
     "usb-tether-esp32": "USB cable to cut for its 5 V and GND wires, 2 m",
-    "silicone-wire": "26 AWG silicone wire, about 0.5 m in three colours",
-    "glue": "Gel cyanoacrylate (super glue) or 2-part epoxy, for the seam",
+    "silicone-wire": "26 AWG silicone wire, at most 1.6 mm over its "
+    "insulation, about 0.7 m in three colours",
+    "glue": "2-part epoxy for the seam (super glue's fumes haze the lens)",
+    "hot-glue": "Hot glue, to hold the cable in the grip's two wells",
     "grip-tape": "Grip or electrical tape for the grip (optional)",
 }
 

@@ -19,9 +19,12 @@ from boresight_case.vendor import (
     ESP32_W,
     KEYCAP,
     MX_ABOVE,
+    MX_BELOW,
+    MX_PINS,
+    MX_PLATE,
+    MX_TRAVEL,
     OV2640_BODY_T,
     OV2640_LENS_L,
-    TACT,
 )
 
 # -- the limits the spec sets ----------------------------------------------------------
@@ -34,7 +37,8 @@ BUTTON_FORWARD = (15.0, 40.0)  # ahead of the grip's back
 BUTTON_ABOVE = (0.0, 25.0)  # above the grip's top
 BUTTON_PROUD = (0.8, 1.5)
 ANTENNA_CLEAR = 10.0
-MIN_BEND = 4.0  # no wire or the cable bends tighter than this radius
+MIN_BEND = 4.0  # no wire bends tighter than this radius
+CABLE_BEND = 10.0  # nor the cable than this: 2.5 times its 4 mm jacket
 
 # -- the body --------------------------------------------------------------------------
 
@@ -155,7 +159,7 @@ LENS_FRONT_X = OV2640_BACK_X + OV2640_BODY_T + OV2640_LENS_L
 NOSE_FRONT_X = 14.0
 # The wiring bay behind the board: the header pins and their joints. Its
 # sides stop short of the board's edges, which rest on lips behind them.
-BAY = (-14.0, BOARD_BACK_X, 12.95, -24.5, -2.5)  # x0, x1, half-width, z0, z1
+BAY = (-14.0, BOARD_BACK_X, 12.95, -26.5, -2.5)  # x0, x1, half-width, z0, z1
 
 # -- the trigger -----------------------------------------------------------------------
 
@@ -168,14 +172,24 @@ MX_CLIP = 0.6  # the switch's clips reach this far past the cut-out's edge
 SWITCH_POCKET_TOP = -26.45
 OVER_SWITCH_Z = -27.7  # the wires' height there
 
-# -- the spare buttons -----------------------------------------------------------------
+# -- the spare buttons ----------------------------------------------------------------
 
-# Both on the left face, above the grip, under a right thumb: A in front.
-BUTTONS = {"A": (-50.0, -13.0), "B": (-60.0, -13.0)}
-BUTTON_STEM = 13.0  # tact-13: from the body's back to the stem's tip
-BUTTON_PROUD_BY = 1.0
-BUTTON_BACK_Y = HALF_W + BUTTON_PROUD_BY - BUTTON_STEM
-BUTTON_FRONT_Y = BUTTON_BACK_Y + TACT[1]
+# Two more MX switches with 1u keycaps, on the left side above the grip,
+# under a right thumb: A in front. Each sits in a well, so only the top of
+# its keycap stands out.
+BUTTONS = {"A": (-40.0, -13.0), "B": (-62.5, -13.0)}
+SIDE_PROUD = 0.9  # the keycap's top past the side
+SIDE_TOP_Y = HALF_W + SIDE_PROUD
+SIDE_KEYCAP_Y = SIDE_TOP_Y - KEYCAP[2]  # the keycap's skirt, at rest
+SIDE_PLATE_Y = SIDE_KEYCAP_Y - MX_ABOVE  # the plate's outer face
+SIDE_PINS_Y = SIDE_PLATE_Y - MX_PLATE - MX_BELOW - MX_PINS  # across the seam
+# The well takes the keycap's whole travel; below it, the hole for the
+# housing; between them a 45-degree step.
+SIDE_WELL_Y = SIDE_KEYCAP_Y - MX_TRAVEL - 0.3
+PIN_ROOM = 1.5  # beyond every switch's pins, for the solder on them
+SIDE_POCKET_TOP_Z = -4.0  # above the body, room for its wires
+SIDE_POCKET_SPARE = 1.5  # beside the body, round each side, for wires
+LEDGE_MAX = 1.5  # the housing rests on a ledge this wide at most
 
 # -- locating pegs (right half) and their holes (left half) ----------------------------
 
@@ -185,26 +199,39 @@ PEG_H = 3.0
 
 # -- wires -----------------------------------------------------------------------------
 
-WIRE_D = 1.4  # 26 AWG silicone
+WIRE_D = 1.6  # 26 AWG silicone: 1.3 to 1.6 mm over its insulation
 SLACK = 10.0  # added to each wire's path when cut
 # The routes, as polylines in the side view; each lies in a groove in the
 # left half's seam face. `wires` is how many run in it.
+# From the bay to button A's pocket, between the two buttons' pockets,
+# under button A to the trigger switch, and from button B's pocket down to
+# the trigger switch.
 ROUTES = {
-    "upper": {"path": [(-14.0, -13.0), (-46.75, -13.0)], "wires": 3},
-    "between": {"path": [(-53.25, -13.0), (-56.75, -13.0)], "wires": 2},
-    "lower": {"path": [(-14.0, -20.0), (-46.0, -20.0), (-52.0, -27.7)], "wires": 1},
-    "gnd-3": {"path": [(-60.0, -16.25), (-60.0, -23.0), (-56.0, -27.7)], "wires": 1},
+    "upper": {"path": [(-14.0, -13.0), (-30.45, -13.0)], "wires": 3},
+    "between": {"path": [(-49.55, -13.0), (-52.95, -13.0)], "wires": 2},
+    "lower": {"path": [(-14.0, -23.5), (-46.0, -23.5), (-52.0, -27.7)], "wires": 1},
+    "gnd-3": {"path": [(-53.9, -20.5), (-56.0, -27.7)], "wires": 1},
 }
+# Where wires that share a groove enter a side switch's pocket, the left
+# half's pocket is only as deep as the plate leaves it, so the right half
+# has a recess for them to dip into: (x0, x1, route).
+MOUTH_DEPTH = 2.5
+MOUTHS = ((-30.5, -26.1, "upper"), (-53.0, -49.5, "between"))
+# Up the grip along its middle, forward through the trigger
+# guard, up the chin behind the board (12.5 mm clear of the antenna) and
+# into the bay's bottom.
 CABLE_PATH = [
-    (-84.0, -98.0),
-    (-84.0, -84.0),
-    (-76.0, -84.0),
-    (-76.0, -72.0),
-    (-69.0, -40.0),
-    (-69.0, -18.0),
-    (-63.0, -5.5),
-    (BAY[0], -5.5),
+    (grip_mid_x(-98.0), -98.0),
+    (grip_mid_x(-54.25), -54.25),
+    (-15.5, -54.25),
+    (-15.5, -33.0),
+    (-12.0, -27.0),
 ]
+
+# Two wells round the cable, on its straight run up the grip: hot glue in
+# them locks the jacket to the left half, whatever its diameter.
+GLUE_WELLS_Z = (-79.0, -67.0)
+GLUE_WELL = (9.0, 8.0, 6.0)  # along the cable, across it, deep
 
 # Which header pin each wire lands on: (row, pin), rows as in vendor.ESP32_HEADER.
 PINS = {
@@ -250,7 +277,7 @@ STROKES = [
     _vein(-40.0, -84.0, 2.0, 0.0),
     _vein(-56.0, -72.0, 1.2, 3.2),
     # the line along the frame, and along the lug
-    [(-76.0, -22.0), (-70.0, -20.5), (-64.0, -20.0), (-38.0, -20.0)],
+    [(-72.0, -24.5), (-53.0, -24.5)],
     [(16.0, -33.5), (25.0, -34.5)],
 ]
-EYES = [((-30.0, -11.0), 4.0, 2.2), ((-72.5, -9.0), 3.5, 2.0)]  # centre, rx, rz
+EYES = [((-23.0, -8.0), 4.0, 2.2), ((-78.5, -9.0), 3.5, 2.0)]  # centre, rx, rz

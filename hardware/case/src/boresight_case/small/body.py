@@ -42,6 +42,7 @@ from boresight_case.vendor import (
     ESP32_SD,
     ESP32_SD_LEN,
     ESP32_W,
+    KEYCAP,
     MX_BELOW,
     MX_CUTOUT,
     MX_PINS,
@@ -49,7 +50,6 @@ from boresight_case.vendor import (
     OV2640_BODY,
     OV2640_BODY_T,
     OV2640_LENS_D,
-    TACT,
     USB_CABLE_D,
 )
 
@@ -236,7 +236,7 @@ def _switch_pocket(fit: Fit) -> Part:
     cutout = box(x - MX_PLATE - 0.01, x + 0.01, -h, h, L.KEY_Z - h, L.KEY_Z + h)
     r = 7.8 + c
     behind = box(
-        x - MX_PLATE - MX_BELOW - MX_PINS - c,
+        x - MX_PLATE - MX_BELOW - MX_PINS - L.PIN_ROOM,
         x - MX_PLATE,
         -r,
         r,
@@ -247,14 +247,19 @@ def _switch_pocket(fit: Fit) -> Part:
 
 
 def shared_cuts(fit: Fit) -> Part:
-    return _board_pocket(fit) + _switch_pocket(fit)
+    return _board_pocket(fit) + _switch_pocket(fit) + side_pockets(fit)
 
 
 # -- the left half's own cuts, and the right half's additions --------------------------
 
 
+# The smallest circle round n equal wires lying side by side, in wire radii.
+BUNDLE = {1: 1.0, 2: 2.0, 3: 1 + 2 / math.sqrt(3)}
+
+
 def wire_radius(n: int) -> float:
-    return L.WIRE_D / 2 * math.sqrt(n)
+    """The radius of a bundle of n wires."""
+    return L.WIRE_D / 2 * BUNDLE[n]
 
 
 def cable_radius(fit: Fit) -> float:
@@ -267,32 +272,88 @@ def _grooves(fit: Fit) -> Part:
     for route in L.ROUTES.values():
         r = wire_radius(route["wires"]) + fit.clearance
         parts.append(groove(route["path"], r, L.MIN_BEND))
-    parts.append(groove(L.CABLE_PATH, cable_radius(fit), L.MIN_BEND))
+    parts.append(groove(L.CABLE_PATH, cable_radius(fit), L.CABLE_BEND))
     return union(parts)
 
 
-def _button_pockets(fit: Fit) -> Part:
+def side_pockets(fit: Fit) -> Part:
+    """Behind each side switch's plate, across the seam: its body and pins,
+    with room round them, and above them, for their wires."""
     c = fit.clearance
-    b = TACT[0] / 2 + c
+    r = 7.8 + c  # the housing's half-width, with the clearance
+    w = r + L.SIDE_POCKET_SPARE
+    y0, y1 = L.SIDE_PINS_Y - L.PIN_ROOM, L.SIDE_PLATE_Y - MX_PLATE
+    return union(
+        box(x - w, x + w, y0, y1, z - r, L.SIDE_POCKET_TOP_Z)
+        for x, z in L.BUTTONS.values()
+    )
+
+
+def side_wells(fit: Fit) -> Part:
+    """In the left half, from the outside in: the well the keycap travels
+    in, a 45-degree step down to the hole the housing stands in, and the
+    14 mm cut-out through the plate."""
+    from build123d import Rectangle, loft
+
+    c = fit.clearance
+    r = 7.8 + c
+    w = KEYCAP[0] / 2 + c
+    step = w - r  # 45 degrees: as deep as it is wide
+    h = MX_CUTOUT / 2
     parts = []
     for x, z in L.BUTTONS.values():
-        parts.append(box(x - b, x + b, -0.01, L.BUTTON_FRONT_Y + c, z - b, z + b))
+        well_y = L.SIDE_WELL_Y
+        parts.append(box(x - w, x + w, well_y - 0.01, L.HALF_W + 1.0, z - w, z + w))
+
+        def square(y: float, half: float, x=x, z=z):
+            return Plane(
+                origin=(x, y, z), x_dir=(1, 0, 0), z_dir=(0, 1, 0)
+            ) * Rectangle(2 * half, 2 * half)
+
+        parts.append(loft([square(well_y - step, r), square(well_y, w)]))
         parts.append(
-            cylinder(
-                (x, L.BUTTON_FRONT_Y, z), Y, 1.75 + c, L.HALF_W - L.BUTTON_FRONT_Y + 1
+            box(x - r, x + r, L.SIDE_PLATE_Y, well_y - step + 0.01, z - r, z + r)
+        )
+        parts.append(
+            box(
+                x - h,
+                x + h,
+                L.SIDE_PLATE_Y - MX_PLATE - 0.01,
+                L.SIDE_PLATE_Y + 0.01,
+                z - h,
+                z + h,
             )
         )
     return union(parts)
 
 
-def _button_backs(fit: Fit) -> Part:
-    """Bosses on the right half that reach across the seam to the buttons'
-    backs, so a press bears on plastic, not on the solder joints."""
-    s = 1.75
-    return union(
-        box(x - s, x + s, -0.01, L.BUTTON_BACK_Y - fit.clearance, z - s, z + s)
-        for x, z in L.BUTTONS.values()
-    )
+def _mouths(fit: Fit) -> Part:
+    """In the right half: room for a whole bundle at each pocket's mouth."""
+    z = L.ROUTES["upper"]["path"][-1][1]
+    parts = []
+    for x0, x1, name in L.MOUTHS:
+        r = wire_radius(L.ROUTES[name]["wires"]) + fit.clearance
+        parts.append(box(x0, x1, -L.MOUTH_DEPTH, 0.01, z - r, z + r))
+    return union(parts)
+
+
+def glue_wells() -> Part:
+    """In the left half: open wells round the cable in the grip."""
+    along, across, deep = L.GLUE_WELL
+    axis = (math.sin(L.GRIP_LEAN), 0.0, math.cos(L.GRIP_LEAN))
+    pts = [
+        (-across / 2, -0.01),
+        (across / 2, -0.01),
+        (across / 2, deep),
+        (-across / 2, deep),
+    ]
+    parts = []
+    for z in L.GLUE_WELLS_Z:
+        x = L.grip_mid_x(z)
+        side = (axis[2], 0.0, -axis[0])
+        well = prism((x, 0.0, z), side, Y, pts, along / 2, both=True)
+        parts.append(well)
+    return union(parts)
 
 
 def _pegs(fit: Fit) -> Part:
@@ -339,12 +400,13 @@ def halves(fit: Fit | None = None) -> tuple[Part, Part]:
         _slab(1)
         - shared
         - _grooves(fit)
-        - _button_pockets(fit)
+        - side_wells(fit)
+        - glue_wells()
         - _peg_holes(fit)
         - _deboss(1)
     )
-    right = _slab(-1) - shared - _deboss(-1)
-    right = right + _pegs(fit) + _button_backs(fit)
+    right = _slab(-1) - shared - _mouths(fit) - _deboss(-1)
+    right = right + _pegs(fit)
     return left, right
 
 

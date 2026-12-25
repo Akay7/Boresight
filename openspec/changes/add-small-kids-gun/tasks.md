@@ -6,7 +6,7 @@
   - the 1u MX keycap (18 × 18 mm, a typical Cherry-profile height, the stem socket);
   - the USB power cable (USB-A, at most 4 mm across, 24 AWG or heavier power cores, at most 2 m).
 
-  Add 26 AWG silicone wire, glue (gel CA or 2-part epoxy) and grip tape as consumables. Verify the existing vendor tests pass: every envelope is a closed solid and every entry has a source.
+  Add 26 AWG silicone wire, glue (2-part epoxy) and grip tape as consumables. Verify the existing vendor tests pass: every envelope is a closed solid and every entry has a source.
 - [x] 1.2 Create `boresight_case/small/layout.py` with every dimension from design.md's Layout, in one place:
   - where the board, the bay, the frame, the grip, the trigger and the buttons sit;
   - the pin assignments;
@@ -47,12 +47,12 @@
   - every wire's swept solid lies inside its tube and touches no other part;
   - every groove is open on the seam face;
   - only IO13, IO14, IO15, 5V and GND are wired, all on header pins at the camera end.
-- [x] 3.2 Route the cable's tube from the grip's bottom face, with two 90° turns, up the grip's back to the bay, as a press fit on the jacket. Verify a test that the path enters at the bottom face and turns at least 180° in total before the board.
+- [x] 3.2 Route the cable's tube from the grip's bottom face to the bay, as a press fit on the jacket (6.2 and 6.5 set the final route). Verify a test that the path enters at the bottom face and turns at least 180° in total before the board.
 - [x] 3.3 Add the antenna check for the small gun. Verify that a test finds no switch, button, wire or cable within 10 mm of the antenna box, and that a wire moved into that zone makes it fail.
 
 ## 4. Build, parts list and drawing
 
-- [x] 4.1 Write `small/bom.py`:
+- [x] 4.1 Write `small/output.py`:
   - the two halves with print settings (PETG recommended, 4 perimeters, 25% infill);
   - what to buy, with the wiring table: each wire's ends, pin and cut length (path plus 10 mm, rounded up to 5);
   - the consumables;
@@ -83,13 +83,39 @@
 - [ ] 5.2 Hardware: print both halves in PETG, wire them and run the dry test. Record the results in the README's checklist. Verify each:
   - the stream shows;
   - the trigger fires;
-  - setup opens with the trigger held at boot;
+  - setup opens with the trigger held for 5 seconds from power-on;
   - nothing rattles in the closed halves;
   - the trigger and buttons press freely.
 - [ ] 5.3 Hardware, on the glued gun, recording the results in the README's checklist. Verify each:
   - after 30 minutes of streaming, the shell is no more than 15 °C above room temperature;
   - a 30 N pull on the cable below the grip leaves the board powered and the cable unmoved;
   - no brownout reset occurs during 10 minutes of streaming on the chosen cable.
+
+## 6. Cherry MX side buttons
+
+- [x] 6.1 Replace the side buttons' tactile switches with MX switches and 1u keycaps, sunk in wells in the left half, their bodies and pins in pockets across the seam. Verify tests that:
+  - only the keycaps' tops stand 0.8–1.5 mm proud, and the gun stays within 34 mm;
+  - neither switch can move 1 mm;
+  - each keycap's 4 mm travel clears the body;
+  - the parts list buys three switches and three keycaps and no tactile switch.
+- [x] 6.2 Route the cable through the trigger guard and up the chin into the bay, and reroute the wires round the new pockets. Verify:
+  - the wire, cable, antenna and bend tests still pass;
+  - the cable still turns at least 180° before the board.
+- [x] 6.3 Let the overhang check allow ledges no wider than 1.5 mm for the small gun only. Verify tests that:
+  - the halves pass;
+  - a 3 mm ledge is still caught;
+  - the modular case's parts are checked exactly as before.
+- [x] 6.4 Update the README's small-gun section and the parts list's notes for the MX side buttons. Verify `test_docs`, the full suite and `openspec validate --strict` pass.
+
+- [x] 6.5 Correct what an independent check of the README found. Verify tests that:
+  - every part goes in, in the stated order, and a blocked way in is caught;
+  - each groove holds all its wires side by side;
+  - the cable bends no tighter than 10 mm;
+  - the README and the parts list give the same steps, and the hold time is the firmware's.
+- [x] 6.6 Correct what its second look found. Verify tests that:
+  - each bundle passes into the side switches' pockets, and a pinched mouth is caught;
+  - a cut-out too small, and solder room filled in, are caught;
+  - two glue wells round the cable in the grip are open, and a closed one is caught.
 
 ## Workflow follow-up
 

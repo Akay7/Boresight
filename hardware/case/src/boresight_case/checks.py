@@ -153,10 +153,14 @@ def analyse_overhangs(
     oriented: m3.Manifold,
     limit_deg: float = OVERHANG_LIMIT_DEG,
     max_bridge: float = MAX_BRIDGE,
+    max_ledge: float = 0.0,
 ) -> OverhangReport:
     """Downward faces, in print orientation, steeper than `limit_deg` from
     vertical and off the bed. A horizontal patch no wider than `max_bridge`
-    across is a bridge; everything else counts toward the steep area."""
+    across is a bridge. With `max_ledge`, a long narrow patch (a ring or a
+    strip along a wall) no wider than that on average is a ledge, which
+    prints as a short overhang off its wall. Everything else counts toward
+    the steep area."""
     verts, tris = arrays(oriented)
     if len(tris) == 0:
         return OverhangReport(0.0, ())
@@ -180,15 +184,34 @@ def analyse_overhangs(
         width = _min_width(pts)
         if width <= max_bridge + 1e-6:
             bridges.append(width)
+        elif max_ledge and _mean_width(tris[patch], verts, area[patch]) <= max_ledge:
+            bridges.append(_mean_width(tris[patch], verts, area[patch]))
         else:
             steep_area += float(area[patch].sum())
     return OverhangReport(steep_area, tuple(bridges))
 
 
+def _mean_width(tris: np.ndarray, verts: np.ndarray, area: np.ndarray) -> float:
+    """A patch's average width: twice its area over its perimeter (exact
+    for a strip or a ring)."""
+    edges = np.sort(
+        np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1
+    )
+    uniq, counts = np.unique(edges, axis=0, return_counts=True)
+    border = uniq[counts == 1]
+    perimeter = float(
+        np.linalg.norm(verts[border[:, 0]] - verts[border[:, 1]], axis=1).sum()
+    )
+    return 2 * float(area.sum()) / perimeter if perimeter else 0.0
+
+
 def overhangs(
-    name: str, oriented: m3.Manifold, noise: float = OVERHANG_NOISE
+    name: str,
+    oriented: m3.Manifold,
+    noise: float = OVERHANG_NOISE,
+    max_ledge: float = 0.0,
 ) -> list[Problem]:
-    report = analyse_overhangs(oriented)
+    report = analyse_overhangs(oriented, max_ledge=max_ledge)
     if report.steep_area <= noise:
         return []
     return [
