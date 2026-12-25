@@ -23,8 +23,8 @@ well your webcam sees them in your room.
 - **Fixed firmly.** A ball that wobbles moves the aim.
 - **Lit from inside**, if you can: a white ball with a small coloured LED in
   it. The webcam can then use short exposures, which stop the blur of a
-  moving gun and keep the TV's light out of the colours. Run the LEDs from
-  a battery and a resistor. A dimmer makes them flicker.
+  moving gun and keep the TV's light out of the colours. See [lighting the
+  balls](#lighting-the-balls).
 - Painted balls work too, in a bright room.
 - **Green, blue and magenta** are far apart and unlike skin. Orange is close
   to skin. Do not wear the colour of a ball.
@@ -33,6 +33,51 @@ Copy [gun.toml](gun.toml) and change it to your gun: the colours, which ball
 is at the muzzle, and the distances between the centres of every two balls.
 The easy way to measure is from the left edge of one ball to the left edge
 of the other. A few millimetres off do not matter.
+
+### Lighting the balls
+
+Use plain white 40 mm balls. Drill a small hole in each, push the LED in, and
+glue the ball to the gun with the hole facing away from the webcam. Drill, do
+not melt: old celluloid balls burn very easily.
+
+**Ordinary LEDs** are the simplest: 5 mm, one colour for each ball, and a
+resistor in series with each LED. Diffused ones light the ball more evenly;
+a clear one can be sanded.
+
+    battery + ---[ resistor ]---|>|--- battery -
+                                LED, long leg towards +
+
+For about 10 mA:
+
+| LED           | 3 AA batteries (4.5 V) | USB (5 V) |
+| ------------- | ---------------------- | --------- |
+| green or blue | 150 Ω                  | 220 Ω     |
+| red           | 270 Ω                  | 330 Ω     |
+
+Magenta is red and blue together: a common-cathode RGB LED with its green leg
+left unconnected, and a resistor each for red and blue. For less light use a
+larger resistor, not a dimmer, which makes the LED flicker. Many USB power
+banks switch off when so little current is drawn.
+
+**WS2812 (NeoPixel) LEDs** make every colour with one kind of LED, but need a
+microcontroller such as an ESP32 or an Arduino. They limit their own current,
+so they need no resistor in series with the power:
+
+    battery + (4.5 V) ---+--- 5V  of every LED
+                         +--- 5V  of the microcontroller
+    battery - -----------+--- GND of every LED
+                         +--- GND of the microcontroller
+    data pin ---[ 330 Ω ]--- DIN, first LED, DOUT --- DIN, second LED, ...
+
+- Put 100 nF between 5V and GND beside each LED, unless the strip or module
+  has it already, and 100 µF or more at the battery.
+- Disconnect the battery before plugging the microcontroller into USB, for
+  example to program it.
+- With a 3.3 V microcontroller, power the LEDs from 4.5 V. At 5 V the data
+  signal can be too low for them.
+- Use only 0 and 255: green `0, 255, 0`, blue `0, 0, 255`, magenta
+  `255, 0, 255`. Values in between, or a library's brightness setting, make
+  the LED flicker. If a ball looks white, use a shorter `--exposure`.
 
 ## See how well the balls are found
 
