@@ -34,7 +34,7 @@ any version.** Independent reviews on 2026-12-25 found that it cannot be
 put together from these files and instructions: two of the hub's sockets
 miss its board, the battery holders' wires have no way past a wall, and
 some leads are too short to plug in. The full list is in
-[the plan for the build checks](../../openspec/changes/add-case-buildability-checks/design.md),
+[the plan for the build checks](../../openspec/changes/archive/2026-12-25-add-case-buildability-checks/design.md),
 and the faults will be fixed in a change of their own. Every faulty gun's
 parts list opens with its faults, and one command checks a gun of your own:
 
