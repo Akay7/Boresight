@@ -4,7 +4,7 @@
 import pytest
 from conftest import FEEDBACK, assembly, meshes, oriented
 
-from boresight_case import checks, wiring
+from boresight_case import checks, nets, wiring
 from boresight_case import layout as L
 from boresight_case.config import Config
 from boresight_case.keepouts import zones
@@ -50,7 +50,7 @@ def test_no_feedback_pin_is_a_trigger_led_or_button_pin(board):
         "esp32-cam": {"IO13", "IO33", "IO0", "U0R", "U0T"},
         "pi-zero-2w": {"GPIO17", "GPIO27", "GPIO4", "GPIO10"},
     }[board]
-    for kind, pins in wiring.FEEDBACK_PINS[board].items():
+    for kind, pins in nets.FEEDBACK_PINS[board].items():
         for pin in pins:
             for t in taken:
                 assert t not in pin, (kind, pin)

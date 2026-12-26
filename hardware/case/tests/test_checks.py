@@ -67,10 +67,20 @@ def test_touching_boxes_pass():
 def test_a_declared_press_fit_passes():
     parts = {
         "nut": to_manifold(box(0, 10, 0, 10, 0, 10)),
-        "boss": to_manifold(box(9.9, 20, 0, 10, 0, 10)),
+        "boss": to_manifold(box(9.98, 20, 0, 10, 0, 10)),
     }
     assert interference(parts)
     assert interference(parts, allowed=[frozenset(("nut", "boss"))]) == []
+
+
+def test_a_press_fit_past_its_limit_is_caught():
+    """A declared fit excuses a contact, not any overlap."""
+    parts = {
+        "nut": to_manifold(box(0, 10, 0, 10, 0, 10)),
+        "boss": to_manifold(box(9.0, 20, 0, 10, 0, 10)),
+    }
+    found = interference(parts, allowed=[frozenset(("nut", "boss"))])
+    assert [p.parts for p in found] == [("nut", "boss")]
 
 
 def test_part_entering_a_zone_is_named():

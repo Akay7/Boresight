@@ -1,0 +1,134 @@
+# Tasks
+
+## 1. Purchased parts and layout
+
+- [x] 1.1 Add to `vendor.py`, each with a source:
+  - the 1u MX keycap (18 × 18 mm, a typical Cherry-profile height, the stem socket);
+  - the USB power cable (USB-A, at most 4 mm across, 24 AWG or heavier power cores, at most 2 m).
+
+  Add 26 AWG silicone wire, glue (2-part epoxy) and grip tape as consumables. Verify the existing vendor tests pass: every envelope is a closed solid and every entry has a source.
+- [x] 1.2 Create `boresight_case/small/layout.py` with every dimension from design.md's Layout, in one place:
+  - where the board, the bay, the frame, the grip, the trigger and the buttons sit;
+  - the pin assignments;
+  - the wire size.
+
+  Verify a test that the layout's own figures meet the spec's limits before any solid is built:
+  - reach 42–50 mm, grip length 60–70 mm, girth at most 100 mm, envelope within 130 × 125 × 34 mm;
+  - the buttons 15–40 mm forward of the grip's back and 0–25 mm above it.
+
+## 2. The halves
+
+- [x] 2.1 Build the outer body in `small/body.py`: nose, chin, frame and the grip at 15°, with flat sides and 45° chamfers on the bed edges, split on y = 0. Verify tests that:
+  - each half is one valid solid;
+  - each fits a 180 mm bed;
+  - each passes the overhang check lying on its outer side.
+- [x] 2.2 Cut the board and camera pocket: edge slots, the front parts trapped behind the front wall, the lens notch in each half. Verify tests that:
+  - the ESP32-CAM and OV2640 don't interfere with either half;
+  - moved 1 mm along ±x, ±y or ±z, the board collides with a half;
+  - the OV2640's view frustum touches neither half.
+- [x] 2.3 Cut the trigger cut-out (two 7 × 14 mm notches in a 1.5 mm lip) and the housing's pocket, with the switch turned so its clips face ±y. Verify tests that:
+  - the switch and keycap don't interfere;
+  - the switch, moved 1 mm, collides;
+  - at the end of the keycap's travel, the housing bears on the lip in both halves;
+  - the keycap's travel sweep clears both halves.
+- [x] 2.4 Cut the two button pockets in the left half, with the stem holes through its outer wall, and add the backing bosses on the right half. Verify tests that:
+  - each button stands 0.8–1.5 mm proud;
+  - moved 1 mm, each collides;
+  - each one's travel sweep clears;
+  - the halves still pass the overhang check.
+- [x] 2.5 Add the three locating pegs and their holes, sized from the clearance setting. Verify tests that:
+  - the halves closed on the pegs meet over the whole seam with no step greater than the clearance;
+  - raising the clearance by 0.1 mm opens every pocket and peg fit by that amount;
+  - every check still passes.
+
+## 3. Wires and cable
+
+- [x] 3.1 Define the wire paths in `small/assembly.py` (trigger, button A, button B, the GND chain, cable 5 V and GND) with a 4 mm minimum bend, and cut their U-grooves in the left half's seam face. Verify tests that:
+  - every wire's swept solid lies inside its tube and touches no other part;
+  - every groove is open on the seam face;
+  - only IO13, IO14, IO15, 5V and GND are wired, all on header pins at the camera end.
+- [x] 3.2 Route the cable's tube from the grip's bottom face to the bay, as a press fit on the jacket (6.2 and 6.5 set the final route). Verify a test that the path enters at the bottom face and turns at least 180° in total before the board.
+- [x] 3.3 Add the antenna check for the small gun. Verify that a test finds no switch, button, wire or cable within 10 mm of the antenna box, and that a wire moved into that zone makes it fail.
+
+## 4. Build, parts list and drawing
+
+- [x] 4.1 Write `small/output.py`:
+  - the two halves with print settings (PETG recommended, 4 perimeters, 25% infill);
+  - what to buy, with the wiring table: each wire's ends, pin and cut length (path plus 10 mm, rounded up to 5);
+  - the consumables;
+  - the assembly order from design.md.
+
+  Verify tests that:
+  - the list names only the spec's parts;
+  - it has no screw, nut, bolt or washer;
+  - adding an unlisted part to the assembly fails the build, naming it.
+- [x] 4.2 Add the exploded drawing, with the halves apart along y and the parts between them. Verify a test that the SVG is written and names both halves.
+- [x] 4.3 Add `boresight-case build-small [config.toml] [--out dist]`, which reads only `[printer]`, runs every small-gun check and fails naming the part. Make `build --all` also write `small-esp32-cam/`. Verify CLI tests that:
+  - `build-small --out <tmp>` writes the two halves (STL and 3MF, resting on the bed), `bom.md`, `bom.csv` and `exploded.svg`;
+  - `build --all --dry-run` lists the small gun.
+- [x] 4.4 Add the small gun's section to `hardware/case/README.md`:
+  - what to print and buy;
+  - the assembly order, with the dry test before the glue;
+  - flashing before assembly, and setup by holding the trigger;
+  - that the spare buttons do nothing until a firmware change;
+  - adult supervision for the cable;
+  - the IO15 note.
+
+  Verify `test_docs` checks the section's commands and file names against the CLI and the build output.
+- [x] 4.5 Confirm that CI's case job publishes `small-esp32-cam/` in the case artifact with no new step, and that no mesh is committed. Verify by running `uv run boresight-case build --all --out dist` locally, checking that `dist/small-esp32-cam/` holds the halves, parts list and drawing, and checking that `git status` shows no generated file.
+
+## 5. Integration
+
+- [x] 5.1 Run the full case suite, ruff and `openspec validate add-small-kids-gun --strict`. Verify all pass and the modular case's checks are unchanged.
+- [ ] 5.2 Hardware: print both halves in PETG, wire them and run the dry test. Record the results in the README's checklist. Verify each:
+  - the stream shows;
+  - the trigger fires;
+  - setup opens with the trigger held for 5 seconds from power-on;
+  - nothing rattles in the closed halves;
+  - the trigger and buttons press freely.
+- [ ] 5.3 Hardware, on the glued gun, recording the results in the README's checklist. Verify each:
+  - after 30 minutes of streaming, the shell is no more than 15 °C above room temperature;
+  - a 30 N pull on the cable below the grip leaves the board powered and the cable unmoved;
+  - no brownout reset occurs during 10 minutes of streaming on the chosen cable.
+
+## 6. Cherry MX side buttons
+
+- [x] 6.1 Replace the side buttons' tactile switches with MX switches and 1u keycaps, sunk in wells in the left half, their bodies and pins in pockets across the seam. Verify tests that:
+  - only the keycaps' tops stand 0.8–1.5 mm proud, and the gun stays within 34 mm;
+  - neither switch can move 1 mm;
+  - each keycap's 4 mm travel clears the body;
+  - the parts list buys three switches and three keycaps and no tactile switch.
+- [x] 6.2 Route the cable through the trigger guard and up the chin into the bay, and reroute the wires round the new pockets. Verify:
+  - the wire, cable, antenna and bend tests still pass;
+  - the cable still turns at least 180° before the board.
+- [x] 6.3 Let the overhang check allow ledges no wider than 1.5 mm for the small gun only. Verify tests that:
+  - the halves pass;
+  - a 3 mm ledge is still caught;
+  - the modular case's parts are checked exactly as before.
+- [x] 6.4 Update the README's small-gun section and the parts list's notes for the MX side buttons. Verify `test_docs`, the full suite and `openspec validate --strict` pass.
+
+- [x] 6.5 Correct what an independent check of the README found. Verify tests that:
+  - every part goes in, in the stated order, and a blocked way in is caught;
+  - each groove holds all its wires side by side;
+  - the cable bends no tighter than 10 mm;
+  - the README and the parts list give the same steps, and the hold time is the firmware's.
+- [x] 6.6 Correct what its second look found. Verify tests that:
+  - each bundle passes into the side switches' pockets, and a pinched mouth is caught;
+  - a cut-out too small, and solder room filled in, are caught;
+  - two glue wells round the cable in the grip are open, and a closed one is caught.
+
+## 7. The capacitor
+
+- [x] 7.1 Add a 470-1000 uF capacitor across the board's 5V and GND, in a pocket behind the bay. Verify tests that:
+  - it cannot move 1 mm, and keeps 10 mm from the antenna;
+  - its legs reach the two pins with no wire added, and carry 5V and GND;
+  - at least 1.2 mm of wall is left between its pocket and the wires' groove, and 2 mm above it;
+  - the steps say which leg goes where, and measure the cable first;
+  - every check passes at 0.25 and 0.35 mm clearance.
+
+- [x] 7.2 Correct what the review of 2026-12-25 found in the steps, the wiring table and the parts list: the cable measured before it is soldered, which GND pin, the server's token, the charger, the bridges the multimeter looks for, the setup hold, the tools, and the warnings before the glue. Verify that `test_docs` and the full suite pass.
+
+## Workflow follow-up
+
+- A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.
+- Archive this change once the hardware checks pass.

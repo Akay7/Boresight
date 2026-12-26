@@ -418,6 +418,35 @@ def _mx() -> Part:
     return union([housing, stem, below, pins])
 
 
+# A 1u keycap of the common Cherry profile: its skirt 18 mm square, its top
+# narrower, and its stem socket on the switch's stem.
+KEYCAP = (18.0, 13.0, 8.0)  # base square, top square, height
+
+
+def _keycap() -> Part:
+    """1u keycap: its skirt's bottom on x=0, its top face at x=KEYCAP[2],
+    centred on y=0, z=0 (the stem's axis)."""
+    from build123d import Plane, Rectangle, loft
+
+    base, top, h = KEYCAP
+    return loft(
+        [
+            Plane.YZ * Rectangle(base, base),
+            Plane.YZ.offset(h) * Rectangle(top, top),
+        ]
+    )
+
+
+# A USB cable cut for its power cores: the jacket, and a short piece of it
+# as its envelope (the gun lays the rest along its own path).
+USB_CABLE_D = 4.0
+
+
+def _usb_cable() -> Part:
+    """A 20 mm piece of the cable along +x from x=0, on its axis."""
+    return cylinder((0, 0, 0), X, USB_CABLE_D / 2, 20.0)
+
+
 MICRO = (20.0, 6.4, 10.2)  # length, thickness, height
 MICRO_HOLE_PITCH = 9.5
 MICRO_HOLE_D = 2.3
@@ -836,7 +865,8 @@ VENDOR: dict[str, VendorPart] = {
         ),
         VendorPart(
             "capacitor",
-            "470-1000 uF 10 V radial electrolytic capacitor, up to 8 x 13 mm",
+            "470-1000 uF 10 V radial electrolytic capacitor, up to 8 x 13 mm, "
+            "legs at least 15 mm",
             "listing: 8 mm radial can",
             _capacitor,
             metal=True,
@@ -926,6 +956,24 @@ VENDOR: dict[str, VendorPart] = {
             "6 x 6 mm tactile switch with a 13 mm stem",
             "listing: 6 x 6 x 13 mm tactile switch",
             _tact(13.0),
+        ),
+        VendorPart(
+            "keycap-1u",
+            "1u keycap for an MX stem, at most 18.2 mm square and 7.5 to 9 mm tall, "
+            "such as DSA or XDA (a taller one stands out more at the side, and "
+            "leaves the trigger finger less room)",
+            "listing: typical 1u Cherry-profile keycap, 18 x 18 mm, 8 mm tall",
+            _keycap,
+            functional=True,
+        ),
+        VendorPart(
+            "usb-cable",
+            "USB-A cable to cut for its 5 V and GND cores: at most 4 mm across, "
+            "24 AWG or heavier power cores (the jacket says 24AWG/2C), at most 2 m "
+            "long",
+            "listing: typical USB-A charging cable, 3.5 to 4 mm jacket",
+            _usb_cable,
+            metal=True,
         ),
         VendorPart(
             "tact-7",
@@ -1143,6 +1191,11 @@ CONSUMABLES = {
     "pi-ribbon": "Pi Zero camera cable (22-way to 15-way), 38 mm",
     "hookup-wire": "24 AWG stranded hook-up wire, about 1 m in two colours",
     "usb-tether-esp32": "USB cable to cut for its 5 V and GND wires, 2 m",
+    "silicone-wire": "26 AWG silicone wire, at most 1.6 mm over its "
+    "insulation, about 0.7 m in three colours",
+    "glue": "2-part epoxy for the seam (super glue's fumes haze the lens)",
+    "hot-glue": "Hot glue, to hold the cable in the grip's two wells",
+    "grip-tape": "Grip or electrical tape for the grip (optional)",
 }
 
 

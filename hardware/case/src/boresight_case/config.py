@@ -233,16 +233,7 @@ def from_dict(data: Mapping[str, Any]) -> Config:
     build = data.get("build", {})
     printer = data.get("printer", {})
     _no_unknown("[build] key", build, _BUILD_KEYS)
-    _no_unknown("[printer] key", printer, _PRINTER_KEYS)
-    try:
-        p = Printer(
-            volume=tuple(float(v) for v in printer.get("volume", Printer.volume)),
-            clearance=float(printer.get("clearance", Printer.clearance)),
-            interference=float(printer.get("interference", Printer.interference)),
-            fastener=printer.get("fastener", Printer.fastener),
-        )
-    except (TypeError, ValueError) as e:
-        raise ConfigError(f"[printer]: {e}") from None
+    p = _printer(printer)
     return Config(
         board=build.get("board", Config.board),
         power=build.get("power", Config.power),
@@ -258,6 +249,19 @@ def from_dict(data: Mapping[str, Any]) -> Config:
     )
 
 
+def _printer(printer: Mapping[str, Any]) -> Printer:
+    _no_unknown("[printer] key", printer, _PRINTER_KEYS)
+    try:
+        return Printer(
+            volume=tuple(float(v) for v in printer.get("volume", Printer.volume)),
+            clearance=float(printer.get("clearance", Printer.clearance)),
+            interference=float(printer.get("interference", Printer.interference)),
+            fastener=printer.get("fastener", Printer.fastener),
+        )
+    except (TypeError, ValueError) as e:
+        raise ConfigError(f"[printer]: {e}") from None
+
+
 def _no_unknown(what: str, given: Mapping[str, Any], known: set[str]) -> None:
     if not isinstance(given, Mapping):
         raise ConfigError(f"{what.split()[0]} must be a table")
@@ -268,14 +272,25 @@ def _no_unknown(what: str, given: Mapping[str, Any], known: set[str]) -> None:
         )
 
 
-def load(path: Path) -> Config:
+def _read(path: Path) -> dict:
     try:
-        data = tomllib.loads(path.read_text())
+        return tomllib.loads(path.read_text())
     except OSError as e:
         raise ConfigError(f"cannot read {path}: {e.strerror}") from None
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"{path} is not valid TOML: {e}") from None
-    return from_dict(data)
+
+
+def load(path: Path) -> Config:
+    return from_dict(_read(path))
+
+
+def load_printer(path: Path) -> Printer:
+    """Only the [printer] table of a configuration file: the small gun has
+    no other choices."""
+    p = _printer(_read(path).get("printer", {}))
+    _check_printer(p)
+    return p
 
 
 def shipped_configurations(printer: Printer | None = None) -> list[Config]:

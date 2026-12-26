@@ -70,16 +70,28 @@ def exploded_svg(a: Assembly) -> str:
         name: Location(offset_for(p.module, name)) * p.shape
         for name, p in drawn(a).items()
     }
-    whole = Compound(children=list(moved.values()))
+    return svg(moved, f"Boresight case, exploded: {a.config.name}", list(moved))
+
+
+def svg(
+    shapes: dict,
+    title: str,
+    labelled,
+    view_from: Vector = VIEW_FROM,
+    scale: float = SCALE,
+) -> str:
+    """Shapes already moved apart, drawn as a hidden-line projection, the
+    `labelled` ones named at their centres."""
+    whole = Compound(children=list(shapes.values()))
     centre = whole.bounding_box().center()
-    eye = centre + VIEW_FROM
+    eye = centre + view_from
     visible, _ = whole.project_to_viewport(
         tuple(eye), viewport_up=(0, 0, 1), look_at=tuple(centre)
     )
     polylines = [_edge_points(e) for e in visible.edges()]
     labels = []
-    for name, shape in moved.items():
-        c = shape.bounding_box().center()
+    for name in labelled:
+        c = shapes[name].bounding_box().center()
         v, _ = Compound(children=[_marker(c)]).project_to_viewport(
             tuple(eye), viewport_up=(0, 0, 1), look_at=tuple(centre)
         )
@@ -89,15 +101,15 @@ def exploded_svg(a: Assembly) -> str:
     ys = [y for pl in polylines for _, y in pl] + [y for _, _, y in labels]
     pad = 20
     x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
-    w, h = (x1 - x0) * SCALE, (y1 - y0) * SCALE
+    w, h = (x1 - x0) * scale, (y1 - y0) * scale
 
     def tx(x: float, y: float) -> str:
-        return f"{(x - x0) * SCALE:.2f},{(y1 - y) * SCALE:.2f}"
+        return f"{(x - x0) * scale:.2f},{(y1 - y) * scale:.2f}"
 
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" '
         f'viewBox="0 0 {w:.0f} {h:.0f}">',
-        f"<title>Boresight case, exploded: {escape(a.config.name)}</title>",
+        f"<title>{escape(title)}</title>",
         '<rect width="100%" height="100%" fill="white"/>',
         '<g fill="none" stroke="black" stroke-width="0.6" stroke-linecap="round">',
     ]
@@ -107,7 +119,7 @@ def exploded_svg(a: Assembly) -> str:
     out += ["</g>", '<g font-family="sans-serif" font-size="11" fill="#1a5fb4">']
     for name, x, y in labels:
         out.append(
-            f'<text x="{(x - x0) * SCALE:.1f}" y="{(y1 - y) * SCALE:.1f}" '
+            f'<text x="{(x - x0) * scale:.1f}" y="{(y1 - y) * scale:.1f}" '
             f'text-anchor="middle">{escape(name)}</text>'
         )
     out += ["</g>", "</svg>"]

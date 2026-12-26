@@ -7,15 +7,17 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from build123d import Plane
 from conftest import assembly
 
-from boresight_case import bom, catalog, cli, drawing
+from boresight_case import bom, catalog, cli, coupon, drawing
 from boresight_case.config import Config, shipped_configurations
 from boresight_case.coupon import coupon_parts, filament_grams
 from boresight_case.export import build_configuration
 from boresight_case.joints import through_bolts
 from boresight_case.keepouts import metal_zones, zones
 from boresight_case.mesh import load_mesh_file
+from boresight_case.vendor import MX_CUTOUT, PI_HOLE_D
 
 PI = Config(board="pi-zero-2w", power="18650", feedback="lra", buttons=True)
 ALL = shipped_configurations()
@@ -193,7 +195,62 @@ def test_coupon_is_small_and_prints_without_support():
         assert checks.bed_fit(p.name, o, (180, 180, 180)) == []
 
 
+def test_coupon_sockets_are_all_there():
+    """The MX cut-out once lay over the two loosest sockets."""
+    plate = coupon.sockets()
+    face = max((plate & Plane.XY.offset(0.5)).faces(), key=lambda f: f.area)
+    holes = [w.bounding_box().size for w in face.inner_wires()]
+    squares = sorted(round(s.X, 2) for s in holes if abs(s.X - s.Y) < 0.05)
+    sockets = [round(coupon.TENON + 2 * c, 2) for c in coupon.CLEARANCES]
+    assert squares == [*[3.4] * len(coupon.INTERFERENCES), *sockets, MX_CUTOUT]
+
+
+def test_coupon_pegs_reach_a_tight_fit():
+    """A real Pi went onto every peg when the tightest had 0.15 mm."""
+    sizes = sorted(
+        round(f.bounding_box().size.X, 2)
+        for f in (coupon.pegs() & Plane.XY.offset(4.0)).faces()
+    )
+    pegs = sorted(round(PI_HOLE_D - 2 * c, 2) for c in coupon.PEG_CLEARANCES)
+    assert sizes == [*pegs, coupon.TENON]
+    assert pegs[-1] == PI_HOLE_D
+
+
+def test_coupon_board_frames_are_the_guns_own_fits():
+    """A board that fits its frame fits the gun, at any clearance."""
+    from boresight_case.interfaces import Fit
+    from boresight_case.joints import pi_pegs
+    from boresight_case.small import body
+    from boresight_case.small import layout as S
+
+    for fit in (Fit(clearance=0.15), Fit(clearance=0.35)):
+        frame = coupon.esp32_frame(fit) & Plane.XY.offset(0.8)
+        holes = [w.bounding_box().size for w in frame.faces()[0].inner_wires()]
+        camera, board = sorted((s.X, s.Y) for s in holes)
+        pocket = body._board_pocket(fit)
+        pcb = (pocket & Plane.YZ.offset(S.BOARD_BACK_X + 1.0)).bounding_box().size
+        assert board == pytest.approx((pcb.Y, pcb.Z), abs=0.01)
+        body_x = S.OV2640_BACK_X + 1.0  # behind the lens
+        cam = (pocket & Plane.YZ.offset(body_x)).bounding_box().size
+        assert camera == pytest.approx((cam.Y, cam.Y), abs=0.01)
+
+        z = coupon.pi_frame(fit).bounding_box().max.Z - 1.0
+        tips = (coupon.pi_frame(fit) & Plane.XY.offset(z)).faces()
+        gun = pi_pegs()
+        assert len(tips) == len(gun) == 4
+        x0, z0 = (min(p.base[i] for p in gun) for i in (0, 2))
+        want = sorted((p.base[0] - x0, p.base[2] - z0) for p in gun)
+        ax, ay = (min(getattr(f.center(), i) for f in tips) for i in "XY")
+        got = sorted((f.center().X - ax, f.center().Y - ay) for f in tips)
+        for a, b in zip(got, want, strict=True):
+            assert a == pytest.approx(b, abs=0.01)
+        assert tips[0].bounding_box().size.X == pytest.approx(
+            PI_HOLE_D - 2 * fit.clearance, abs=0.01
+        )
+
+
 def test_coupon_command_writes_its_parts(tmp_path):
     assert cli.main(["coupon", "--out", str(tmp_path)]) == 0
     names = {p.name for p in (tmp_path / "coupon").iterdir()}
     assert {"coupon-sockets.stl", "coupon-pegs.3mf", "README.md"} <= names
+    assert {"coupon-esp32-cam.stl", "coupon-pi-zero-2w.stl"} <= names

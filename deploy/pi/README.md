@@ -209,7 +209,7 @@ after the quick start explain each part in more detail.
 | Push button | Between GPIO 17 (header pin 11) and any GND pin. The internal pull-up is used |
 | LED and resistor (optional) | GPIO 27 (header pin 13) to the LED, resistor, GND. Without one the state is only logged |
 | A USB cable to the host | Into the Pi's **data** port, the one nearer the middle of the board. It also powers the Pi |
-| A case (optional) | The printed case in [hardware/case/](../../hardware/case/README.md): the Pi kit, with the Pi on a sled in the barrel and a 14 x 14 x 6 mm heatsink on its processor. It wires the trigger and LED to the pins above. Its cables plug into the Pi from below, through a window under the barrel: HDMI for a TV, and USB to the host. It runs from any battery drawer; for a host cable, fit the tether drawer without its cable, and the hub then runs from the Pi. Take the barrel off to reach the micro-SD card |
+| A case (optional) | The printed case in [hardware/case/](../../hardware/case/README.md). Its Pi version cannot be built yet; that README says why. It is planned as a Pi kit, with the Pi on a sled in the barrel and a 14 x 14 x 6 mm heatsink on its processor. It wires the trigger and LED to the pins above. Its cables plug into the Pi from below, through a window under the barrel: HDMI for a TV, and USB to the host. It runs from any battery drawer; for a host cable, fit the tether drawer without its cable, and the hub then runs from the Pi. Take the barrel off to reach the micro-SD card |
 
 Set up the SD card with Raspberry Pi Imager: Trixie, your Wi-Fi and an SSH
 user for installing. Wi-Fi is only for you; the gun does not use it.

@@ -125,7 +125,7 @@ def half_shell(
 
     try:
         return _shell(merged, flank, chamfer, y0)
-    except (RuntimeError, ValueError):
+    except RuntimeError, ValueError:
         pass
     return union(
         _shell(lambda y, pts=pts: _xz(pts, y), flank, chamfer, y0) for pts in polys

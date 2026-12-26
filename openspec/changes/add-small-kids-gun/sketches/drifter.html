@@ -1,0 +1,368 @@
+<title>Drifter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a drafting sheet. Three plates side by side at 1:1 mm scale, then the rules every design keeps. */
+:root {
+  --paper: #eef0eb;
+  --sheet: #fafbf7;
+  --ink: #1d2226;
+  --muted: #5b6468;
+  --rule: #d3d8d0;
+  --grid: #e2e6de;
+  --edge: #22272b;
+  --board: #2c7a54;
+  --cam: #2c69b8;
+  --ant: #c43d36;
+  --wire: #d2711a;
+  --cable: #667075;
+  --switch: #6a4ca6;
+  --drifter-face: #7a4b30;
+  --soft-face: #7a4b30;
+  --soft-core: #c8ef72;
+  --soft-cap: #c8ef72;
+  --drifter-core: #c8ef72;
+  --drifter-cap: #c8ef72;
+  --revenant-face: #e8e0cc;
+  --revenant-core: #1b1b1a;
+  --revenant-cap: #8e2f25;
+  --nightside-face: #25282c;
+  --nightside-core: #c8ef72;
+  --nightside-cap: #3a3f45;
+  --night: #07090b;
+  --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111417; --sheet: #191d21; --ink: #e5e8e5; --muted: #9aa3a7;
+    --rule: #2c3338; --grid: #232a2f; --edge: #0d0f10;
+    --board: #5cbf8c; --cam: #6ea3ee; --ant: #f06e66; --wire: #f29d4b;
+    --cable: #a3abb0; --switch: #a98ae6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111417; --sheet: #191d21; --ink: #e5e8e5; --muted: #9aa3a7;
+  --rule: #2c3338; --grid: #232a2f; --edge: #0d0f10;
+  --board: #5cbf8c; --cam: #6ea3ee; --ant: #f06e66; --wire: #f29d4b;
+  --cable: #a3abb0; --switch: #a98ae6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.55 var(--body);
+}
+.wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-block: 40px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 32px;
+}
+.intro { display: grid; gap: 10px; max-width: 68ch; }
+.eyebrow {
+  font: 500 12px/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+h1 {
+  font: 750 clamp(34px, 5vw, 54px)/1 var(--display);
+  letter-spacing: -.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.lead { margin: 0; font-size: 17px; color: var(--ink); }
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  border-radius: 6px;
+}
+.toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--board); }
+.toggle input:focus-visible { outline: 2px solid var(--cam); outline-offset: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font: 400 13px/1.3 var(--mono); color: var(--muted); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+.legend .dash { height: 0; border-top: 2px dashed; background: none; }
+body:not(.show-insides) .legend { opacity: .45; }
+
+.cards { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 18px 18px 20px;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  gap: 14px;
+  min-width: 0;
+}
+.card-head { display: grid; gap: 6px; }
+.card h2 { margin: 0; font: 750 28px/1 var(--display); letter-spacing: -.01em; }
+.mood { margin: 0; font: 500 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.plate { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.drawing { display: block; width: 100%; height: auto; }
+.pitch { margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border: 1px solid var(--rule); border-radius: 4px; }
+.facts div { padding: 8px 10px; display: grid; gap: 2px; }
+.facts div + div { border-left: 1px solid var(--rule); }
+dt { font: 500 11px/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.facts dd { font: 600 17px/1.2 var(--body); }
+.notes { display: grid; gap: 8px; margin: 0; }
+.notes div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: baseline; }
+
+@media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px 40px; border-top: 2px solid var(--ink); padding-top: 22px; }
+.rules h3 { margin: 0 0 10px; font: 750 20px/1.1 var(--display); }
+.rules ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.rules li { max-width: 62ch; }
+.foot { margin: 0; color: var(--muted); font-size: 13px; max-width: 70ch; }
+
+/* lights off: the glow filament is all that shows */
+.eye { stroke: none; }
+body.lights-off .plate { background: var(--night); }
+body.lights-off .gridbg, body.lights-off .scale, body.lights-off .cable { opacity: .12; }
+body.lights-off .glows .product > path:first-child { fill: var(--night); }
+body.lights-off .product .cap, body.lights-off .product .btn { opacity: .15; }
+body.lights-off .glows .product .edge { stroke: var(--night); }
+body.lights-off .drawing:not(.glows) .product { opacity: .22; }
+body.lights-off .glows .product { filter: drop-shadow(0 0 1.2px var(--drifter-core)) drop-shadow(0 0 3px var(--drifter-core)); }
+.plate { transition: background .3s ease; }
+/* drawing */
+.gridline { stroke: var(--grid); stroke-width: .3; fill: none; }
+.edge { stroke: var(--edge); stroke-linejoin: round; }
+.deboss { fill: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.deboss.thin { stroke-width: .8; }
+.stripes path { stroke-width: 2.2; fill: none; }
+.cap { stroke: var(--edge); stroke-width: .4; }
+.btn { fill: var(--edge); }
+.cable { fill: none; stroke: var(--cable); stroke-width: 3.6; stroke-linecap: round; }
+.product { transition: opacity .2s ease; }
+body.show-insides .product { opacity: .38; }
+body:not(.show-insides) .insides { display: none; }
+.cone { fill: var(--cam); fill-opacity: .13; stroke: var(--cam); stroke-width: .3; stroke-dasharray: 1.5 1; }
+.ant-zone { fill: var(--ant); fill-opacity: .07; stroke: var(--ant); stroke-width: .4; stroke-dasharray: 1.5 1; }
+.bay { fill: none; stroke: var(--muted); stroke-width: .3; stroke-dasharray: 1 1; }
+.board { fill: var(--board); }
+.board.soft { fill-opacity: .5; }
+.header { fill: none; stroke: var(--board); stroke-width: .4; }
+.pins { stroke: var(--board); stroke-width: .3; fill: none; }
+.cam { fill: var(--cam); }
+.ant { fill: var(--ant); }
+.sw { fill: none; stroke: var(--switch); stroke-width: .6; }
+.sw.dash { stroke-dasharray: 1 .8; }
+.wire { fill: none; stroke: var(--wire); stroke-width: .9; stroke-linejoin: round; stroke-linecap: round; }
+.cable-in { fill: none; stroke: var(--cable); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.scale path { stroke: var(--muted); stroke-width: .4; fill: none; }
+.scale text { font: 500 3.4px var(--mono); fill: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .product { transition: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse" x="-112" y="-16">
+      <path class="gridline" d="M 10 0 L 0 0 0 10"/>
+    </pattern>
+  </defs>
+</svg>
+
+<main class="wrap">
+  <section class="intro">
+    <span class="eyebrow">add-small-kids-gun · the chosen look</span>
+    <h1>Drifter</h1>
+    <p class="lead">The wild west revolver with alien details, softened for small hands. The softened version is on the left and the first sketch on the right. Both are drawn 1:1 in millimetres, seen from the left. Turn the lights off to see the glow filament.</p>
+  </section>
+
+  <div class="controls">
+    <label class="toggle" for="insides"><input type="checkbox" id="insides"> Show what's inside</label>
+    <label class="toggle" for="lights"><input type="checkbox" id="lights"> Lights off</label>
+    <ul class="legend">
+      <li><i style="background:var(--board)"></i>ESP32-CAM</li>
+      <li><i style="background:var(--cam)"></i>camera and its view</li>
+      <li><i class="dash" style="border-color:var(--ant)"></i>antenna, 10 mm clear</li>
+      <li><i style="background:var(--switch)"></i>trigger switch, buttons</li>
+      <li><i style="background:var(--wire)"></i>wires</li>
+      <li><i style="background:var(--cable)"></i>USB cable</li>
+    </ul>
+  </div>
+
+  <section class="cards">
+<article class="card" id="soft">
+  <header class="card-head">
+    <h2>Drifter, softened</h2>
+    <p class="mood">The one to build</p>
+  </header>
+  <div class="plate">
+<svg class="drawing glows" viewBox="-112 -16 152 132" role="img" aria-labelledby="t-soft">
+  <title id="t-soft">Drifter, softened: side view, 1:1 in millimetres</title>
+  <defs>
+    <clipPath id="clip-soft"><path clip-rule="evenodd" d="M 14,4 L 14,28 Q 22,27.5 26,31 Q 29,35 26,39 Q 23,41 18,40.5 L 14,41 L 14,43 Q 14,47 10,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -88,93.5 Q -99,95 -98,85 Q -96,78 -93,74 Q -90,58 -80,34 Q -76,24 -84,16 L -92,8 Q -98,2 -96,-5 Q -94,-10 -89,-9 Q -86,-8 -87,-4 Q -88,-1 -84,0 L -78,0 C -76,0 -76,-2.2 -74,-2.2 C -72,-2.2 -72,0 -70,0 C -68,0 -68,-2.2 -66,-2.2 C -64,-2.2 -64,0 -62,0 C -60,0 -60,-2.2 -58,-2.2 C -56,-2.2 -56,0 -54,0 C -52,0 -52,-2.2 -50,-2.2 C -48,-2.2 -48,0 -46,0 C -44,0 -44,-2.2 -42,-2.2 C -40,-2.2 -40,0 -38,0 L 4,0 Q 5,-3.5 7.5,-3.5 Q 10,-3.5 10.5,0 Q 14,0 14,4 Z M -16,31 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47.5,28 Q -46.5,26 -44,26 L -20,26 Q -16,26 -16,31 Z"/></clipPath>
+
+  </defs>
+  <rect class="gridbg" x="-112" y="-16" width="152" height="132" fill="url(#grid)"/>
+  <path class="cable" d="M -78,92 C -78,100 -74,106 -64,112"/>
+  <g class="product">
+    <path fill="var(--soft-face)" fill-rule="evenodd" d="M 14,4 L 14,28 Q 22,27.5 26,31 Q 29,35 26,39 Q 23,41 18,40.5 L 14,41 L 14,43 Q 14,47 10,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -88,93.5 Q -99,95 -98,85 Q -96,78 -93,74 Q -90,58 -80,34 Q -76,24 -84,16 L -92,8 Q -98,2 -96,-5 Q -94,-10 -89,-9 Q -86,-8 -87,-4 Q -88,-1 -84,0 L -78,0 C -76,0 -76,-2.2 -74,-2.2 C -72,-2.2 -72,0 -70,0 C -68,0 -68,-2.2 -66,-2.2 C -64,-2.2 -64,0 -62,0 C -60,0 -60,-2.2 -58,-2.2 C -56,-2.2 -56,0 -54,0 C -52,0 -52,-2.2 -50,-2.2 C -48,-2.2 -48,0 -46,0 C -44,0 -44,-2.2 -42,-2.2 C -40,-2.2 -40,0 -38,0 L 4,0 Q 5,-3.5 7.5,-3.5 Q 10,-3.5 10.5,0 Q 14,0 14,4 Z M -16,31 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47.5,28 Q -46.5,26 -44,26 L -20,26 Q -16,26 -16,31 Z"/>
+    <path fill="none" stroke="var(--soft-core)" stroke-width="5" clip-path="url(#clip-soft)" d="M 14,4 L 14,28 Q 22,27.5 26,31 Q 29,35 26,39 Q 23,41 18,40.5 L 14,41 L 14,43 Q 14,47 10,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -88,93.5 Q -99,95 -98,85 Q -96,78 -93,74 Q -90,58 -80,34 Q -76,24 -84,16 L -92,8 Q -98,2 -96,-5 Q -94,-10 -89,-9 Q -86,-8 -87,-4 Q -88,-1 -84,0 L -78,0 C -76,0 -76,-2.2 -74,-2.2 C -72,-2.2 -72,0 -70,0 C -68,0 -68,-2.2 -66,-2.2 C -64,-2.2 -64,0 -62,0 C -60,0 -60,-2.2 -58,-2.2 C -56,-2.2 -56,0 -54,0 C -52,0 -52,-2.2 -50,-2.2 C -48,-2.2 -48,0 -46,0 C -44,0 -44,-2.2 -42,-2.2 C -40,-2.2 -40,0 -38,0 L 4,0 Q 5,-3.5 7.5,-3.5 Q 10,-3.5 10.5,0 Q 14,0 14,4 Z M -16,31 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47.5,28 Q -46.5,26 -44,26 L -20,26 Q -16,26 -16,31 Z"/>
+    <g clip-path="url(#clip-soft)"><path class="deboss" stroke="var(--soft-core)" d="M -12,5 L 7,5 Q 10,5 10,8 L 10,41 Q 10,44 7,44 L -12,44 Q -14,44 -14,41 L -14,8 Q -14,5 -12,5 Z"/><path class="deboss" stroke="var(--soft-core)" d="M -10,13 Q -2,10 6,13"/><path class="deboss" stroke="var(--soft-core)" d="M -10,21 Q -2,18 6,21"/><path class="deboss" stroke="var(--soft-core)" d="M -10,29 Q -2,26 6,29"/><path class="deboss" stroke="var(--soft-core)" d="M -10,37 Q -2,34 6,37"/><path class="deboss" stroke="var(--soft-core)" d="M -79,40 Q -85,54 -83,64 Q -81,72 -87,86"/><path class="deboss" stroke="var(--soft-core)" d="M -83,64 Q -77,70 -75,82"/><path class="deboss" stroke="var(--soft-core)" d="M -81,50 Q -74,54 -72,62"/><path class="deboss" stroke="var(--soft-core)" d="M -88,30 Q -82,22 -70,20 L -36,20"/><path class="deboss" stroke="var(--soft-core)" d="M 16.5,33.5 Q 21,33 24.5,35"/><path class="eye" fill="var(--soft-core)" d="M -34,11 a 4,2.2 0 1,0 8,0 a 4,2.2 0 1,0 -8,0 Z"/><path class="eye" fill="var(--soft-core)" d="M -76.5,9 a 3.5,2 0 1,0 7,0 a 3.5,2 0 1,0 -7,0 Z"/></g>
+    <path fill="none" class="edge" stroke-width="0.6" fill-rule="evenodd" d="M 14,4 L 14,28 Q 22,27.5 26,31 Q 29,35 26,39 Q 23,41 18,40.5 L 14,41 L 14,43 Q 14,47 10,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -88,93.5 Q -99,95 -98,85 Q -96,78 -93,74 Q -90,58 -80,34 Q -76,24 -84,16 L -92,8 Q -98,2 -96,-5 Q -94,-10 -89,-9 Q -86,-8 -87,-4 Q -88,-1 -84,0 L -78,0 C -76,0 -76,-2.2 -74,-2.2 C -72,-2.2 -72,0 -70,0 C -68,0 -68,-2.2 -66,-2.2 C -64,-2.2 -64,0 -62,0 C -60,0 -60,-2.2 -58,-2.2 C -56,-2.2 -56,0 -54,0 C -52,0 -52,-2.2 -50,-2.2 C -48,-2.2 -48,0 -46,0 C -44,0 -44,-2.2 -42,-2.2 C -40,-2.2 -40,0 -38,0 L 4,0 Q 5,-3.5 7.5,-3.5 Q 10,-3.5 10.5,0 Q 14,0 14,4 Z M -16,31 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47.5,28 Q -46.5,26 -44,26 L -20,26 Q -16,26 -16,31 Z"/>
+    <path fill="var(--soft-cap)" class="cap" d="M -49.5,27.5 L -42,27.5 L -33.5,29 L -33.5,43 L -42,44.5 L -49.5,44.5 Z"/>
+    <circle class="btn" cx="-60" cy="12" r="1.9"/>
+    <circle class="btn" cx="-50" cy="12" r="1.9"/>
+  </g>
+
+<g class="insides" aria-hidden="true">
+  <path class="cone" d="M 10.5,13.55 L 46,-0.4 L 46,27.5 Z"/>
+  <rect class="ant-zone" x="-11" y="27.75" width="22.6" height="26.25" rx="10"/>
+  <rect class="bay" x="-14" y="3" width="14" height="23"/>
+  <rect class="board" x="0" y="3.5" width="1.6" height="40.5"/>
+  <rect class="board soft" x="-3.3" y="18.5" width="3.3" height="25.5"/>
+  <rect class="board soft" x="-2" y="3.5" width="2" height="8.5"/>
+  <rect class="board soft" x="1.6" y="3.5" width="2" height="15.5"/>
+  <rect class="header" x="-8.5" y="4.8" width="8.5" height="17.9"/>
+  <path class="pins" d="M -8.5,6.1 H -2.5 M -8.5,8.6 H -2.5 M -8.5,11.2 H -2.5 M -8.5,13.7 H -2.5 M -8.5,16.3 H -2.5 M -8.5,18.8 H -2.5 M -8.5,21.4 H -2.5"/>
+  <rect class="cam" x="3.6" y="9" width="4" height="9.1"/>
+  <rect class="cam" x="7.6" y="10.3" width="2.9" height="6.5"/>
+  <rect class="ant" x="-1" y="37.75" width="2.6" height="6.25"/>
+  <rect class="sw" x="-57.8" y="29" width="8.3" height="14"/>
+  <rect class="sw" x="-49.5" y="29" width="6.6" height="14"/>
+  <rect class="sw dash" x="-63" y="9" width="6" height="6"/>
+  <rect class="sw dash" x="-53" y="9" width="6" height="6"/>
+  <path class="wire" d="M -8.5,18.8 L -20,21 L -42,23 L -54,30"/>
+  <path class="wire" d="M -8.5,13.7 L -44,10.5 L -53,12"/>
+  <path class="wire" d="M -8.5,16.3 L -46,16.5 L -63,12"/>
+  <path class="cable-in" d="M -78,92 L -78,86 L -72,81 L -84,73 L -81,58 L -77,42 L -62,24 L -30,9 L -8.5,7.4"/>
+</g>
+  <g class="scale">
+    <path d="M -106,110 H -86 M -106,108.5 V 111.5 M -96,109 V 111 M -86,108.5 V 111.5"/>
+    <text x="-84" y="111.4">20 mm</text>
+  </g>
+</svg></div>
+  <p class="pitch">The same Drifter with nothing sharp left. The vertebrae are low, smooth bumps, the claw ends in a fat round knob, the grip flares into a rounded heel instead of a hook, and the sight, nose and lug are rounded off.</p>
+  <dl class="facts">
+    <div><dt>Length</dt><dd>127 mm</dd></div>
+    <div><dt>Height</dt><dd>105 mm</dd></div>
+    <div><dt>Reach</dt><dd>47 mm</dd></div>
+  </dl>
+  <dl class="notes">
+    <div><dt>Colour</dt><dd>Wood-fill face, glow-in-the-dark lines and edges</dd></div>
+    <div><dt>Tips</dt><dd>No point under a 4 mm round; 3 mm chamfers on every edge</dd></div>
+  </dl>
+</article>
+<article class="card" id="drifter">
+  <header class="card-head">
+    <h2>Drifter, before</h2>
+    <p class="mood">For comparison</p>
+  </header>
+  <div class="plate">
+<svg class="drawing glows" viewBox="-112 -16 152 132" role="img" aria-labelledby="t-drifter">
+  <title id="t-drifter">Drifter, before: side view, 1:1 in millimetres</title>
+  <defs>
+    <clipPath id="clip-drifter"><path clip-rule="evenodd" d="M 14,0 L 14,28 Q 20,28 25,30 Q 28,32 27.5,36 Q 27,40 23,40 L 14,41 L 14,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -90,94 Q -100,96 -99.5,86 Q -99,80 -94.5,80.5 Q -92,81 -93,76 Q -90,58 -80,34 Q -76,24 -84,16 L -94,6 Q -101,0 -96,-8 Q -93,-12 -89,-9 Q -92,-6 -88,-2 L -78,0 Q -75,-3.5 -72,0 Q -69,-3.5 -66,0 Q -63,-3.5 -60,0 Q -57,-3.5 -54,0 Q -51,-3.5 -48,0 Q -45,-3.5 -42,0 Q -39,-3.5 -36,0 L 8,0 L 9,-4 L 12,-4 L 13,0 Z M -16,30 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47,26 L -20,26 Q -16,26 -16,30 Z"/></clipPath>
+
+  </defs>
+  <rect class="gridbg" x="-112" y="-16" width="152" height="132" fill="url(#grid)"/>
+  <path class="cable" d="M -78,92 C -78,100 -74,106 -64,112"/>
+  <g class="product">
+    <path fill="var(--drifter-face)" fill-rule="evenodd" d="M 14,0 L 14,28 Q 20,28 25,30 Q 28,32 27.5,36 Q 27,40 23,40 L 14,41 L 14,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -90,94 Q -100,96 -99.5,86 Q -99,80 -94.5,80.5 Q -92,81 -93,76 Q -90,58 -80,34 Q -76,24 -84,16 L -94,6 Q -101,0 -96,-8 Q -93,-12 -89,-9 Q -92,-6 -88,-2 L -78,0 Q -75,-3.5 -72,0 Q -69,-3.5 -66,0 Q -63,-3.5 -60,0 Q -57,-3.5 -54,0 Q -51,-3.5 -48,0 Q -45,-3.5 -42,0 Q -39,-3.5 -36,0 L 8,0 L 9,-4 L 12,-4 L 13,0 Z M -16,30 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47,26 L -20,26 Q -16,26 -16,30 Z"/>
+    <path fill="none" stroke="var(--drifter-core)" stroke-width="5" clip-path="url(#clip-drifter)" d="M 14,0 L 14,28 Q 20,28 25,30 Q 28,32 27.5,36 Q 27,40 23,40 L 14,41 L 14,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -90,94 Q -100,96 -99.5,86 Q -99,80 -94.5,80.5 Q -92,81 -93,76 Q -90,58 -80,34 Q -76,24 -84,16 L -94,6 Q -101,0 -96,-8 Q -93,-12 -89,-9 Q -92,-6 -88,-2 L -78,0 Q -75,-3.5 -72,0 Q -69,-3.5 -66,0 Q -63,-3.5 -60,0 Q -57,-3.5 -54,0 Q -51,-3.5 -48,0 Q -45,-3.5 -42,0 Q -39,-3.5 -36,0 L 8,0 L 9,-4 L 12,-4 L 13,0 Z M -16,30 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47,26 L -20,26 Q -16,26 -16,30 Z"/>
+    <g clip-path="url(#clip-drifter)"><path class="deboss" stroke="var(--drifter-core)" d="M -12,5 L 7,5 Q 10,5 10,8 L 10,41 Q 10,44 7,44 L -12,44 Q -14,44 -14,41 L -14,8 Q -14,5 -12,5 Z"/><path class="deboss" stroke="var(--drifter-core)" d="M -10,13 Q -2,10 6,13"/><path class="deboss" stroke="var(--drifter-core)" d="M -10,21 Q -2,18 6,21"/><path class="deboss" stroke="var(--drifter-core)" d="M -10,29 Q -2,26 6,29"/><path class="deboss" stroke="var(--drifter-core)" d="M -10,37 Q -2,34 6,37"/><path class="deboss" stroke="var(--drifter-core)" d="M -79,40 Q -85,54 -83,64 Q -81,72 -87,86"/><path class="deboss" stroke="var(--drifter-core)" d="M -83,64 Q -77,70 -75,82"/><path class="deboss" stroke="var(--drifter-core)" d="M -81,50 Q -74,54 -72,62"/><path class="deboss" stroke="var(--drifter-core)" d="M -88,30 Q -82,22 -70,20 L -36,20"/><path class="deboss" stroke="var(--drifter-core)" d="M 16,33.5 Q 21,33 25,35"/><path class="eye" fill="var(--drifter-core)" d="M -34,11 Q -30,8.6 -26,11 Q -30,13.4 -34,11 Z"/><path class="eye" fill="var(--drifter-core)" d="M -76,9 Q -72.5,7 -69,9 Q -72.5,11 -76,9 Z"/></g>
+    <path fill="none" class="edge" stroke-width="0.6" fill-rule="evenodd" d="M 14,0 L 14,28 Q 20,28 25,30 Q 28,32 27.5,36 Q 27,40 23,40 L 14,41 L 14,47 L -14,47 Q -16,58 -30,58 Q -46,58 -55,53 Q -62,66 -65,80 Q -67,88 -74,92 L -90,94 Q -100,96 -99.5,86 Q -99,80 -94.5,80.5 Q -92,81 -93,76 Q -90,58 -80,34 Q -76,24 -84,16 L -94,6 Q -101,0 -96,-8 Q -93,-12 -89,-9 Q -92,-6 -88,-2 L -78,0 Q -75,-3.5 -72,0 Q -69,-3.5 -66,0 Q -63,-3.5 -60,0 Q -57,-3.5 -54,0 Q -51,-3.5 -48,0 Q -45,-3.5 -42,0 Q -39,-3.5 -36,0 L 8,0 L 9,-4 L 12,-4 L 13,0 Z M -16,30 L -16,44 Q -16,52 -26,52 L -44,52 Q -51,52 -52.5,47 L -49.5,36 L -47,26 L -20,26 Q -16,26 -16,30 Z"/>
+    <path fill="var(--drifter-cap)" class="cap" d="M -49.5,27.5 L -42,27.5 L -33.5,29 L -33.5,43 L -42,44.5 L -49.5,44.5 Z"/>
+    <circle class="btn" cx="-60" cy="12" r="1.9"/>
+    <circle class="btn" cx="-50" cy="12" r="1.9"/>
+  </g>
+
+<g class="insides" aria-hidden="true">
+  <path class="cone" d="M 10.5,13.55 L 46,-0.4 L 46,27.5 Z"/>
+  <rect class="ant-zone" x="-11" y="27.75" width="22.6" height="26.25" rx="10"/>
+  <rect class="bay" x="-14" y="3" width="14" height="23"/>
+  <rect class="board" x="0" y="3.5" width="1.6" height="40.5"/>
+  <rect class="board soft" x="-3.3" y="18.5" width="3.3" height="25.5"/>
+  <rect class="board soft" x="-2" y="3.5" width="2" height="8.5"/>
+  <rect class="board soft" x="1.6" y="3.5" width="2" height="15.5"/>
+  <rect class="header" x="-8.5" y="4.8" width="8.5" height="17.9"/>
+  <path class="pins" d="M -8.5,6.1 H -2.5 M -8.5,8.6 H -2.5 M -8.5,11.2 H -2.5 M -8.5,13.7 H -2.5 M -8.5,16.3 H -2.5 M -8.5,18.8 H -2.5 M -8.5,21.4 H -2.5"/>
+  <rect class="cam" x="3.6" y="9" width="4" height="9.1"/>
+  <rect class="cam" x="7.6" y="10.3" width="2.9" height="6.5"/>
+  <rect class="ant" x="-1" y="37.75" width="2.6" height="6.25"/>
+  <rect class="sw" x="-57.8" y="29" width="8.3" height="14"/>
+  <rect class="sw" x="-49.5" y="29" width="6.6" height="14"/>
+  <rect class="sw dash" x="-63" y="9" width="6" height="6"/>
+  <rect class="sw dash" x="-53" y="9" width="6" height="6"/>
+  <path class="wire" d="M -8.5,18.8 L -20,21 L -42,23 L -54,30"/>
+  <path class="wire" d="M -8.5,13.7 L -44,10.5 L -53,12"/>
+  <path class="wire" d="M -8.5,16.3 L -46,16.5 L -63,12"/>
+  <path class="cable-in" d="M -78,92 L -78,86 L -72,81 L -84,73 L -81,58 L -77,42 L -62,24 L -30,9 L -8.5,7.4"/>
+</g>
+  <g class="scale">
+    <path d="M -106,110 H -86 M -106,108.5 V 111.5 M -96,109 V 111 M -86,108.5 V 111.5"/>
+    <text x="-84" y="111.4">20 mm</text>
+  </g>
+</svg></div>
+  <p class="pitch">Still a frontier revolver: fluted cylinder, sight, lug and plough grip. The hammer becomes a hooked claw, vertebrae run along the top strap, and glowing veins grow through the grip.</p>
+  <dl class="facts">
+    <div><dt>Length</dt><dd>128 mm</dd></div>
+    <div><dt>Height</dt><dd>106 mm</dd></div>
+    <div><dt>Reach</dt><dd>47 mm</dd></div>
+  </dl>
+  <dl class="notes">
+    <div><dt>Colour</dt><dd>Wood-fill face, glow-in-the-dark lines and edges</dd></div>
+    <div><dt>Tips</dt><dd>Claw and grip curl end in 3 mm rounds</dd></div>
+  </dl>
+</article></section>
+
+  <section class="rules">
+    <div>
+      <h3>What softening changed</h3>
+      <ul>
+        <li>Vertebrae: smooth bumps 2 mm high, with no notch between them.</li>
+        <li>Claw hammer: thicker, ending in a knob about 4 mm round.</li>
+        <li>Grip: a rounded heel replaces the hooked curl, so there is no pocket to catch a finger.</li>
+        <li>Nose, sight and lug: every corner rounded to 4 mm or more.</li>
+        <li>Eyes: ovals, with no pointed ends.</li>
+        <li>Edges: 3 mm chamfers everywhere, 5 mm on the grip's long edges.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What stays the same</h3>
+      <ul>
+        <li>The fluted cylinder over the board, the lug under the camera, the claw hammer, the vertebrae, the veins and the eyes.</li>
+        <li>Wood-fill filament with one change at 0.8 mm to glow-in-the-dark, which shows in the lines, the eyes and the chamfers.</li>
+        <li>33 mm thick, a reach of 47 mm, two buttons on the left and the cable out of the bottom.</li>
+        <li>127 × 105 mm, within the 130 × 125 mm envelope.</li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="foot">An original design. It borrows the mood of westerns and alien films, not any film's props. The measurements are from this sketch; the build checks the real model against the spec's limits.</p>
+</main>
+
+<script>
+(function () {
+  var box = document.getElementById('insides');
+  function apply() { document.body.classList.toggle('show-insides', box.checked); }
+  try { box.checked = localStorage.getItem('small-gun-insides') === '1'; } catch (e) {}
+  apply();
+  box.addEventListener('change', function () {
+    apply();
+    try { localStorage.setItem('small-gun-insides', box.checked ? '1' : '0'); } catch (e) {}
+  });
+  var lights = document.getElementById('lights');
+  lights.addEventListener('change', function () {
+    document.body.classList.toggle('lights-off', lights.checked);
+  });
+})();
+</script>
