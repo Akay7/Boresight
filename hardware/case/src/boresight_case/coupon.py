@@ -1,21 +1,23 @@
-"""The fit coupon: a quick print to tune the clearance before the gun.
+"""The fit coupon: one quick print to tune the clearance before the gun.
 
-Four small plates, printed flat. Print the two board frames only for the
-board you have:
+`coupon` is one file for every gun and board: four small pieces, printed
+flat together.
 
-- `coupon-sockets`: five square sockets, the module joint's fit at
-  clearances 0.15, 0.20, 0.25, 0.30 and 0.35 mm, marked by 1 to 5 dots; three
-  M3 nut pockets at press fits 0.00, 0.05 and 0.10 mm (1 to 3 dots); the MX
+- The sockets: five square sockets, the module joint's fit at clearances
+  0.15, 0.20, 0.25, 0.30 and 0.35 mm, marked by 1 to 5 dots; three M3 nut
+  pockets at press fits 0.00, 0.05 and 0.10 mm (1 to 3 dots); the MX
   cut-out in its 1.5 mm web; and a slot a carrier plate's 2 mm edge slides
   in, at the default clearance.
-- `coupon-pegs`: a square tenon to try in each socket; pegs for a Raspberry
-  Pi's 2.75 mm mounting hole at clearances 0.00, 0.05, 0.10, 0.15 and 0.20 mm
-  (1 to 5 dots, tighter than the sockets with the same dots); and a 2 mm tab
-  to slide into the slot.
-- `coupon-esp32-cam`: a frame the ESP32-CAM drops through, as wide and as
-  long as the small gun's pocket for it, and a square hole for its camera.
-- `coupon-pi-zero-2w`: the gun's four pegs for a Pi Zero 2 W, where the gun
-  has them. The Pi should drop onto all four and lie flat.
+- The pegs: a square tenon to try in each socket; pegs for a Raspberry
+  Pi's 2.75 mm mounting hole at clearances 0.00, 0.05, 0.10, 0.15 and
+  0.20 mm (1 to 5 dots, tighter than the sockets with the same dots); and a
+  2 mm tab to slide into the slot.
+- The ESP32-CAM's frame: the board drops through it. It is as wide and as
+  long as the small gun's pocket, with a square hole for the camera.
+- The Pi Zero 2 W's frame: the gun's four pegs for it, where the gun has
+  them. The Pi should drop onto all four and lie flat.
+
+Print it in the filament and with the settings you will use for the gun.
 
 Push the tenon into each socket: the clearance of the one it slides into
 without play is the printer's. Set `clearance` in `[printer]` to it. The
@@ -24,7 +26,7 @@ The round pegs set nothing: they show how thick the printer makes a peg.
 The gun's own Pi pegs use `clearance`, as all four must enter together.
 
 The board frames are made at the current setting. A board that does not go
-in needs a larger `clearance`: set it, and build the coupon again.
+in needs a larger `clearance`.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from build123d import Part
+from build123d import Location, Part
 
 from boresight_case.config import Printer
 from boresight_case.geom import Z, box, cylinder, hexagon_prism, union
@@ -138,18 +140,29 @@ def pi_frame(fit: Fit) -> Part:
     return union([*ends, spine, *pegs])
 
 
+def coupon_shape(fit: Fit) -> Part:
+    """The four pieces side by side on the bed, 4 mm apart."""
+    gap = 4.0
+    placed: list[Part] = []
+
+    def put(piece: Part, x: float, y: float) -> tuple[float, float]:
+        """`piece` with its corner at (x, y); returns its far corner."""
+        b = piece.bounding_box()
+        placed.append(Location((x - b.min.X, y - b.min.Y, 0)) * piece)
+        return x + b.size.X, y + b.size.Y
+
+    right, y = put(sockets(), 0, 0)
+    _, y = put(pegs(), 0, y + gap)
+    _, top = put(esp32_frame(fit), right + gap, 0)
+    put(pi_frame(fit), 0, max(y, top) + gap)
+    return union(placed)
+
+
 def coupon_parts(fit: Fit | None = None) -> list[Printed]:
-    fit = fit or Fit()
-    shapes = {
-        "coupon-sockets": sockets(),
-        "coupon-pegs": pegs(),
-        "coupon-esp32-cam": esp32_frame(fit),
-        "coupon-pi-zero-2w": pi_frame(fit),
-    }
     return [
         Printed(
-            name,
-            shape,
+            "coupon",
+            coupon_shape(fit or Fit()),
             Z,
             "coupon",
             kind="coupon",
@@ -157,7 +170,6 @@ def coupon_parts(fit: Fit | None = None) -> list[Printed]:
             perimeters=3,
             infill=20,
         )
-        for name, shape in shapes.items()
     ]
 
 

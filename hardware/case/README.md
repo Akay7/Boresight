@@ -456,24 +456,8 @@ bolt it breaks.
 
 ## Printing
 
-Print the fit coupon first (`boresight-case coupon`, under 10 g and a few
-minutes). Push its tenon into each socket. The dots by the one it slides
-into without play give the clearance (1 dot 0.15 mm to 5 dots 0.35 mm):
-set `clearance` in `[printer]`. The nut pocket that grips a nut without
-forcing it gives `interference` (1 dot 0, 2 dots 0.05, 3 dots 0.10). The
-tab should slide into the carrier slot. Then build and print the gun.
-
-Two frames test your board itself; print the one for the board you have.
-The ESP32-CAM drops through its frame, and its camera through the hole
-beside it. The Pi Zero 2 W drops onto all four pegs of its frame and lies
-flat, as it must in the gun. If a board does not go in, set a larger
-`clearance` and build the coupon again.
-
-The round pegs are only for a gun with a Pi: try them in one of its
-mounting holes. They are tighter than the sockets with the same dots (1
-dot 0.00 mm to 5 dots 0.20 mm), and show how thick your printer makes a
-peg. They set nothing: the gun's four pegs must enter the Pi together, so
-they use `clearance` too, and the retainer holds the Pi down on them.
+Print the fit coupon first and [set the clearance](#setting-the-clearance)
+from it. Then build and print the gun.
 
 Parts are exported already lying in their print orientation: drop them in
 the slicer and do not rotate them. Every part fits a 180 x 180 x 180 mm
@@ -509,6 +493,59 @@ With Python and uv:
     uv run boresight-case build my-gun.toml --out dist
     uv run boresight-case build --all --out dist
     uv run boresight-case coupon --out dist
+
+### Setting the clearance
+
+The clearance is the gap left round every part that slides or drops into
+another. The coupon finds the right one for your printer. It is one file
+for every gun and board, under 10 g:
+
+1. Build it, and print `dist/coupon/coupon.stl` in the filament and with
+   the settings you will use for the gun. A coupon in PLA says little
+   about a gun in PETG.
+
+       uv run boresight-case coupon --out dist
+
+2. Push the square peg into each of the five square sockets, and count
+   the dots by the one it slides into without wobbling:
+
+   | Dots | `clearance` |
+   | --- | --- |
+   | 1 | 0.15 |
+   | 2 | 0.20 |
+   | 3 | 0.25, the default |
+   | 4 | 0.30 |
+   | 5 | 0.35 |
+
+3. With 3 dots there is nothing to set. Otherwise put the number in a
+   file, such as `my-printer.toml` for the small gun. For a modular gun,
+   add the same lines to its `my-gun.toml`:
+
+       [printer]
+       clearance = 0.30
+
+4. Build the gun with that file, and print the parts it writes:
+
+       uv run boresight-case build-small my-printer.toml --out dist
+
+The other pieces are checks:
+
+- **Your board.** The ESP32-CAM drops through its frame, and its camera
+  through the hole beside it. The Pi Zero 2 W drops onto all four pegs of
+  its frame and lies flat. If yours does not go in, set a larger
+  `clearance`. Without the frames, measure: at the default clearance the
+  ESP32-CAM may be up to 27.4 x 40.9 mm and its camera's body 8.9 mm
+  square.
+- **The switch.** An MX switch snaps into the 14 mm hole. If it is tight,
+  file the gun's holes: `clearance` does not change them.
+- **The nut pockets**, for the modular gun: the one that grips an M3 nut
+  without forcing it gives `interference`, also in `[printer]` (1 dot 0, 2
+  dots 0.05, the default, 3 dots 0.10).
+- **The tab** slides into the slot in the plate's edge.
+- **The round pegs** go in one of a Pi's mounting holes (1 dot 0.00 mm to
+  5 dots 0.20 mm), and show how thick your printer makes a peg. They set
+  nothing: the gun's four pegs must enter the Pi together, so they use
+  `clearance` too.
 
 ## The small gun
 

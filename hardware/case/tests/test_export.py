@@ -249,8 +249,18 @@ def test_coupon_board_frames_are_the_guns_own_fits():
         )
 
 
+def test_coupon_is_one_print_of_four_loose_pieces():
+    from boresight_case.interfaces import Fit
+
+    pieces = coupon.coupon_shape(Fit(clearance=0.35)).solids()
+    assert len(pieces) == 4
+    for i, a in enumerate(pieces):
+        assert a.bounding_box().min.Z == pytest.approx(0, abs=0.001)
+        for b in pieces[i + 1 :]:
+            assert a.distance_to(b) >= 3.9
+
+
 def test_coupon_command_writes_its_parts(tmp_path):
     assert cli.main(["coupon", "--out", str(tmp_path)]) == 0
     names = {p.name for p in (tmp_path / "coupon").iterdir()}
-    assert {"coupon-sockets.stl", "coupon-pegs.3mf", "README.md"} <= names
-    assert {"coupon-esp32-cam.stl", "coupon-pi-zero-2w.stl"} <= names
+    assert names == {"coupon.stl", "coupon.3mf", "README.md"}  # one print
