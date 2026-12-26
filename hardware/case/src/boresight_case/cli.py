@@ -59,8 +59,8 @@ def _parser() -> argparse.ArgumentParser:
     c = sub.add_parser(
         "coupon",
         help="build the fit-test coupon",
-        description="Write the fit coupon: the joint, a nut trap, a peg, the "
-        "drawer latch and the MX cut-out at labelled clearances.",
+        description="Write the fit coupon: the joint, a nut trap, pegs "
+        "and the MX cut-out at labelled clearances, and a frame for each board.",
     )
     c.add_argument(
         "config", nargs="?", type=Path, help="printer settings from this file"

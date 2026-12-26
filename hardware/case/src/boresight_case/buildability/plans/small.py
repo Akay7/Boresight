@@ -63,8 +63,9 @@ STEPS = (
     (
         "Print the fit coupon (`boresight-case coupon`) and try a switch in its 14 mm "
         "cut-out. If it is tight, file the cut-out: the clearance setting does not "
-        "change it. Measure the camera's square body (8.5 mm) and the cable (at most "
-        "4 mm thick): their pockets are made for those sizes. Then print both halves, "
+        "change it. The ESP32-CAM should drop through its frame, and the camera's "
+        "square body (8.5 mm) through the hole beside it: the gun's pockets are the "
+        "same size. Measure the cable (at most 4 mm thick). Then print both halves, "
         "and clean off anything that sags in the two side wells, whose inner ledges "
         "print over air."
     ),

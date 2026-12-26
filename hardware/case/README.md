@@ -460,9 +460,20 @@ Print the fit coupon first (`boresight-case coupon`, under 10 g and a few
 minutes). Push its tenon into each socket. The dots by the one it slides
 into without play give the clearance (1 dot 0.15 mm to 5 dots 0.35 mm):
 set `clearance` in `[printer]`. The nut pocket that grips a nut without
-forcing it gives `interference` (1 dot 0, 2 dots 0.05, 3 dots 0.10). Try
-the round pegs in a Pi's mounting hole, and the tab in the carrier slot,
-the same way. Then build and print the gun.
+forcing it gives `interference` (1 dot 0, 2 dots 0.05, 3 dots 0.10). The
+tab should slide into the carrier slot. Then build and print the gun.
+
+Two frames test your board itself; print the one for the board you have.
+The ESP32-CAM drops through its frame, and its camera through the hole
+beside it. The Pi Zero 2 W drops onto all four pegs of its frame and lies
+flat, as it must in the gun. If a board does not go in, set a larger
+`clearance` and build the coupon again.
+
+The round pegs are only for a gun with a Pi: try them in one of its
+mounting holes. They are tighter than the sockets with the same dots (1
+dot 0.00 mm to 5 dots 0.20 mm), and show how thick your printer makes a
+peg. They set nothing: the gun's four pegs must enter the Pi together, so
+they use `clearance` too, and the retainer holds the Pi down on them.
 
 Parts are exported already lying in their print orientation: drop them in
 the slicer and do not rotate them. Every part fits a 180 x 180 x 180 mm
@@ -557,9 +568,10 @@ adapter you need.
 
 1. Print the fit coupon (`boresight-case coupon`) and try a switch in
    its 14 mm cut-out. If it is tight, file the cut-out: the clearance
-   setting does not change it. Measure the camera's square body (8.5 mm)
-   and the cable (at most 4 mm thick): their pockets are made for those
-   sizes. Then print both halves, and clean off anything that sags in
+   setting does not change it. The ESP32-CAM should drop through its
+   frame, and the camera's square body (8.5 mm) through the hole beside
+   it: the gun's pockets are the same size. Measure the cable (at most 4
+   mm thick). Then print both halves, and clean off anything that sags in
    the two side wells, whose inner ledges print over air.
 2. Flash the ESP32-CAM before anything is soldered to it: "Configure and
    flash" in the project's main README has the wiring. The USB-serial
