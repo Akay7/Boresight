@@ -75,12 +75,20 @@ def _parser() -> argparse.ArgumentParser:
         help="check that a gun can be put together, wired and used",
         description="Follow a gun's build steps on its model: every part's "
         "way in, every tool's reach, every lead's length, the wiring and the "
-        "print. Lists each problem and marks the known ones. Exits with 1 if "
-        "there is one that is not known yet.",
+        "print; and measures the room the finished gun leaves for the camera's "
+        "view, fingers, thumbs and USB. Lists each problem and marks the known "
+        "ones. Exits with 1 if there is one that is not known yet.",
     )
     gun = ck.add_mutually_exclusive_group(required=True)
     gun.add_argument("config", nargs="?", type=Path, help="a configuration TOML file")
-    gun.add_argument("--small", action="store_true", help="the small gun")
+    gun.add_argument(
+        "--small",
+        nargs="?",
+        type=Path,
+        const=True,
+        metavar="PRINTER",
+        help="the small gun, with the printer settings of this file if given",
+    )
     gun.add_argument(
         "--all",
         action="store_true",
@@ -155,14 +163,15 @@ def _print_faults(names: list[str]) -> None:
 
 def _check(args: argparse.Namespace) -> int:
     from boresight_case.buildability import report
-    from boresight_case.config import Printer, shipped_configurations
+    from boresight_case.config import Printer, load_printer, shipped_configurations
 
     new = 0
     reports = []
     if args.config:
         reports = [report.modular(load(args.config))]
     elif args.small:
-        reports = [report.small(Printer())]
+        printer = Printer() if args.small is True else load_printer(args.small)
+        reports = [report.small(printer)]
     else:
         reports = itertools.chain(
             [report.small(Printer())], report.many(shipped_configurations())

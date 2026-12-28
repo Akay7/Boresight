@@ -11,6 +11,7 @@ from multiprocessing import get_context
 from boresight_case.buildability import registry
 from boresight_case.buildability.known import Known, sort
 from boresight_case.buildability.plan import Finding
+from boresight_case.buildability.use import measured
 from boresight_case.config import Config, Printer
 
 WORKERS = 8  # each holds one gun's solids: about 1 GB
@@ -27,18 +28,22 @@ class Report:
     gun: str
     known: tuple[tuple[Known, Finding], ...]
     new: tuple[Finding, ...]
+    uses: tuple[str, ...] = ()  # how much room each use of it has
 
     def text(self) -> str:
         """Each problem in the order it is met, the known ones marked."""
+        room = [f"  {u}" for u in self.uses]
+        if room:
+            room.insert(0, "Room in the finished gun:")
         if not self.known and not self.new:
-            return f"{self.gun}: no problems found"
+            return "\n".join([f"{self.gun}: no problems found", *room])
         found = [(f, "") for f in self.new]
         found += [(f, f" [known: {k.id}]") for k, f in self.known]
         found.sort(key=lambda fk: (fk[0].plan, fk[0].step, fk[0].check, fk[0].parts))
         head = f"{self.gun}: problems: {len(self.new)} new, {len(self.known)} known"
         # The gun's own name heads the list; a step needs no more of it.
         return "\n".join(
-            [head, *(f"  {_line(self.gun, f)}{mark}" for f, mark in found)]
+            [head, *(f"  {_line(self.gun, f)}{mark}" for f, mark in found), *room]
         )
 
 
@@ -49,7 +54,12 @@ def _line(gun: str, f: Finding) -> str:
 def _report(case: registry.Case) -> Report:
     name = case.subject.name
     old, new = sort(name, registry.run_all(case))
-    return Report(name, tuple(old), tuple(new))
+    uses = tuple(
+        f"{u.name}: {'at least ' if size >= u.most else ''}{size:g} {u.unit} "
+        f"(needs {u.needs:g})"
+        for u, size, _ in measured(case)
+    )
+    return Report(name, tuple(old), tuple(new), uses)
 
 
 def modular(cfg: Config, covers: bool = True) -> Report:

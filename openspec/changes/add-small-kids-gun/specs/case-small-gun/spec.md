@@ -33,6 +33,9 @@ It SHALL have no battery, regulator, hub board, power switch, plug or socket.
 ### Requirement: The small gun fits a child's hand
 The small gun SHALL be sized for a hand of about 6 to 10 years old:
 - the reach SHALL be 42–50 mm, measured at the finger's height from the grip's back to the keycap's face;
+- the trigger opening SHALL have at least 17 mm ahead of the keycap, for a
+  child's finger;
+- the grip SHALL be rounded across, with no 90-degree edge along it;
 - the grip SHALL be 60–70 mm long, with a girth of no more than 100 mm;
 - the whole gun SHALL fit within 130×125×34 mm (length, height, width).
 
@@ -195,12 +198,26 @@ Both spare buttons SHALL be on the left side, above the grip, within reach of a 
 
 ### Requirement: The camera sees out unobstructed
 The camera's field of view, from the lens out past the front, SHALL be
-clear of both halves. The board SHALL stand upright with the camera at
-the top and the antenna at the bottom.
+clear of both halves, with at least 14 degrees to spare each way for a
+camera that sits askew. The lens's front SHALL be 0.5 to 1.5 mm behind the
+nose's front face. The board SHALL stand upright with the camera at the
+top and the antenna at the bottom.
 
 #### Scenario: The view
-- **WHEN** the OV2640's view cone is checked against the closed halves
+- **WHEN** the OV2640's view cone, 14 degrees wider each way, is checked
+  against the closed halves
 - **THEN** no printed part is in it
+
+### Requirement: The small gun has a front sight
+A front sight SHALL stand on the seam over the nose, at least 6 mm above
+the top of the gun, at most 5 mm wide along its top, and in sight over the
+gun's back to an eye level with it. It SHALL be rounded in the side view
+like the rest of the outline.
+
+#### Scenario: Looking along the gun
+- **WHEN** the closed gun is seen from behind
+- **THEN** the sight is a narrow blade in the middle, not a ridge across
+  the gun's whole width
 
 ### Requirement: Metal stays clear of the antenna
 No metal part SHALL be within 10 mm of the ESP32-CAM's antenna:

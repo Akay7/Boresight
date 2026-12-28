@@ -43,7 +43,19 @@ parts list opens with its faults, and one command checks a gun of your own:
     uv run boresight-case check --all                     # every shipped one
 
 It follows the build steps on the model and marks each problem as known or
-new. What it cannot judge is on the checklist in [REVIEW.md](REVIEW.md).
+new. It then measures the room the finished gun leaves its user, against
+what each use needs:
+
+- the camera's view, in degrees to spare each way;
+- a finger on the small gun's trigger, 15 mm thick and 2 mm to spare: the
+  mean finger of children aged 3 to 10;
+- a 20 mm thumb on each side button, pressing only that one;
+- the USB cable's way through the small gun, and a plug in the 18650
+  drawer's port;
+- the small gun's front sight, seen over its back by a level eye.
+
+`check --small my-printer.toml` checks the small gun at your printer's
+clearance. What it cannot judge is on the checklist in [REVIEW.md](REVIEW.md).
 
 Three things in the sections on the modular gun can damage hardware:
 
@@ -555,9 +567,10 @@ one: the ESP32-CAM in the nose, three Cherry MX switches with 1u keycaps
 a USB cable for power out of the bottom of the grip, with a capacitor
 behind the board that carries it through the radio's bursts. No battery,
 hub, power switch, plug or screw. It is two halves glued together, in the
-Drifter look: a wild west revolver with a fluted cylinder, a claw hammer
-and alien veins, the outside corners of its outline rounded to 4 mm. It
-is 127 mm long, 104 mm tall and 34 mm wide, with a 46 mm reach to the
+Drifter look: a wild west revolver with a fluted cylinder, a front sight,
+a claw hammer and alien veins, the outside corners of its outline rounded to 4 mm and
+its grip near an oval. It
+is 127 mm long, 105 mm tall and 34 mm wide, with a 46 mm reach to the
 trigger (60 to 70 mm on the modular gun). The spare buttons sit in wells in the side:
 with a keycap 8 mm tall, 0.9 mm of it stands out, and it takes its full
 4 mm of travel.
@@ -625,11 +638,10 @@ adapter you need.
    and put their keycaps on. Button A is the one nearer the nose. They
    cannot go in once they are wired.
 4. On the bench, first cut the USB cable, keep the end with the plug,
-   and strip 45 mm of its jacket. Cut the braid and every core but red
+   and strip 40 mm of its jacket. Cut the braid and every core but red
    and black back to the jacket. Hold the bare ends apart, plug it in,
    and check with a multimeter that red is +5 V against black: colours
-   can be wrong, so go by the meter. Unplug it, and cut the black core
-   to 40 mm. Cut the wires to the lengths in the wiring table. Solder
+   can be wrong, so go by the meter. Unplug it. Cut the wires to the lengths in the wiring table. Solder
    the header ends of the trigger, button A, button B and GND 1 wires,
    with GND 1 on the GND beside IO0; the cable's red core to 5V and its
    black core to the GND beside 5V; and the trigger switch's two wires

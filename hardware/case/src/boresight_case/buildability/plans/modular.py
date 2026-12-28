@@ -16,6 +16,7 @@ from build123d import Vector
 from boresight_case import layout as G
 from boresight_case import nets
 from boresight_case.assembly import Assembly, barrel_name, build
+from boresight_case.buildability import use
 from boresight_case.buildability.plan import (
     Action,
     Apply,
@@ -35,6 +36,7 @@ from boresight_case.buildability.plan import (
     Subject,
     Take,
     Touch,
+    Use,
     Vec,
 )
 from boresight_case.buildability.registry import Case
@@ -42,6 +44,7 @@ from boresight_case.config import Config
 from boresight_case.contacts import limit
 from boresight_case.geom import box, cylinder
 from boresight_case.mesh import to_manifold
+from boresight_case.optics import FOV_MARGIN_DEG
 from boresight_case.parts import carriers, drawers, kits
 from boresight_case.parts.grip import contact_locations
 from boresight_case.vendor import HOLDERS, JST_XH, PERFBOARD_T, TP4056
@@ -240,6 +243,35 @@ def _rooms(a: Assembly, covers: bool) -> dict[str, m3.Manifold]:
     return {"the hand, outside the right covers": to_manifold(outside)}
 
 
+def _uses(cfg: Config) -> tuple[Use, ...]:
+    """What the camera and the charger's plug need."""
+    dx = (cfg.barrels - 1) * G.BARREL_LEN
+    x, y, z = kits.lens_centre(cfg.camera)
+    out = [
+        Use(
+            "the camera's view",
+            use.view(cfg.camera, (x + dx, y, z)),
+            FOV_MARGIN_DEG - 0.5,
+            20.0,
+            "degrees to spare each way",
+            ("camera",),
+        )
+    ]
+    if cfg.power == "18650":
+        down = tuple(_v(G.GRIP_D, 1.0))
+        out.append(
+            Use(
+                "a USB-C plug in the charging port",
+                use.usb_c(charging_port(), down, 90.0),
+                0.25,
+                3.0,
+                "mm clear round it",
+                ("charger",),
+            )
+        )
+    return tuple(out)
+
+
 def subject(cfg: Config, covers: bool = True) -> Subject:
     a = build(cfg, with_skins=covers)
     parts = {n: to_manifold(p.shape) for n, p in a.printed.items()}
@@ -266,6 +298,7 @@ def subject(cfg: Config, covers: bool = True) -> Subject:
         held=_held(cfg, a, parts),
         pads=_pads(parts),
         rooms=_rooms(a, covers),
+        uses=_uses(cfg),
         printed=printed,
     )
 
@@ -726,6 +759,17 @@ def steps(a: Assembly) -> tuple[str, ...]:
 # -- what a user does to the finished gun ----------------------------------------------
 
 
+def charging_port() -> Vec:
+    """The mouth of the 18650 drawer's USB-C port."""
+    return tuple(
+        G.grip_point(
+            drawers.TP4056_S + TP4056[0] + 1.0,
+            drawers.TP4056_A + TP4056[2] + drawers.TP4056_PORT[1] / 2,
+            0,
+        )
+    )
+
+
 def services(cfg: Config, s: Subject) -> tuple[Plan, ...]:
     out = []
     down = tuple(_v(G.GRIP_D, 1.0))
@@ -756,13 +800,7 @@ def services(cfg: Config, s: Subject) -> tuple[Plan, ...]:
             )
         )
     if cfg.power == "18650":
-        port = tuple(
-            G.grip_point(
-                drawers.TP4056_S + TP4056[0] + 1.0,
-                drawers.TP4056_A + TP4056[2] + drawers.TP4056_PORT[1] / 2,
-                0,
-            )
-        )
+        port = charging_port()
         out.append(
             Plan(
                 "charge the 18650",

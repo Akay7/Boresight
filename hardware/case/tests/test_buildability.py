@@ -6,7 +6,7 @@ from __future__ import annotations
 import manifold3d as m3
 import pytest
 
-from boresight_case.buildability import known, reach, registry
+from boresight_case.buildability import known, reach, registry, report, use
 from boresight_case.buildability.faults import BASES
 from boresight_case.buildability.plan import (
     GUN,
@@ -18,6 +18,7 @@ from boresight_case.buildability.plan import (
     State,
     Step,
     Subject,
+    Use,
 )
 from boresight_case.buildability.registry import Case
 
@@ -95,6 +96,36 @@ def test_each_tool_reaches_in_the_open_and_not_past_a_lid(tool):
         assert found and list(found) == ["lid"], (tool, way)
         other = tuple(-w for w in way)
         assert not reach.blocked(toy, state, GUN, tool, (0, 0, 0), (way, other), ())
+
+
+def _gap(size: float) -> Case:
+    """Two walls `size` apart, with a trigger's face against one."""
+    walls = m3.Manifold.cube([10, 80, 60], True)
+    parts = {
+        "back": walls.translate([-5, 0, 0]),
+        "front": walls.translate([5 + size, 0, 0]),
+    }
+    finger = Use("a finger", use.across((0, 0, 0), 0.0), 17.0, 30.0, "mm")
+    return Case(Subject("toy", parts, {}, uses=(finger,)), Plan("toy", ()))
+
+
+@pytest.mark.parametrize("size", (8.0, 14.9, 17.5, 25.0))
+def test_the_room_for_a_finger_is_measured(size):
+    ((_, room, stopped),) = use.measured(_gap(size))
+    assert room == pytest.approx(size, abs=0.4) and stopped == ("front",)
+    assert bool(use.use(_gap(size))) == (size < 17.0)
+
+
+def test_room_past_the_most_worth_measuring_is_not_a_problem():
+    ((u, room, stopped),) = use.measured(_gap(60.0))
+    assert (room, stopped) == (u.most, ()) and use.use(_gap(60.0)) == []
+
+
+def test_a_report_says_how_much_room_there_is():
+    text = report._report(BASES["small"]()).text()
+    assert "Room in the finished gun:" in text
+    for name in ("camera's view", "finger on the trigger", "USB cable"):
+        assert name in text
 
 
 def test_every_tool_says_where_its_size_comes_from():

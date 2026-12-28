@@ -25,6 +25,7 @@ about the check.
 | `openings` | a wired part pushed through a hole its other end cannot pass |
 | `reach` | a joint, screw, pin or port that no tool or finger gets to |
 | `room` | something in a space that must stay clear |
+| `use` | too little room for the camera's view, a finger, a thumb, or a USB plug or cable |
 | `pads` | a part whose pins miss the board it is soldered to |
 | `lead length` | a lead too short at the moment it is connected, or for its way through the gun |
 | `stow` | a lead with no room for its extra length |

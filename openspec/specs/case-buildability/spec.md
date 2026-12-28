@@ -102,6 +102,23 @@ Each task the instructions give for a finished gun, such as changing cells, char
   meets the drawer before the plug is home
 - **THEN** the check fails, giving how far short it stops
 
+### Requirement: The finished gun's room for its user is measured
+For each use of a finished gun, the check SHALL measure how much room there
+is, print it beside what the use needs, and report a use that has less. The
+uses SHALL include the camera's view for every gun; a finger on the trigger,
+a thumb on each side button, the cable's way and the sight for the small
+gun; and a plug in the charging port of a gun that has one.
+
+#### Scenario: A trigger guard too close
+- **WHEN** a finger as thick as the use needs does not fit between the
+  trigger and its guard
+- **THEN** the check fails, and says how thick a finger fits
+
+#### Scenario: Reading the room
+- **WHEN** a gun with no problem is checked
+- **THEN** the report still lists each use with its measured room and what
+  it needs
+
 ### Requirement: Each gun has one netlist
 Each gun SHALL have one netlist naming every electrical connection. Each lead's ways, each header pin and each polarity in the parts list and the README SHALL come from it, and the voltage and current limits it uses SHALL each name their source.
 

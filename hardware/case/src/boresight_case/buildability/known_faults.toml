@@ -170,7 +170,10 @@ matches = [{ check = "held", parts = ["a USB cable in the clamp"] }]
 id = "charging-port-deep"
 what = "The 18650 drawer's charging port is 7 mm deep in a hole too small for a USB-C plug's body."
 guns = ["modular *_18650_*"]
-matches = [{ check = "reach", parts = ["the charging port"] }]
+matches = [
+    { check = "reach", parts = ["the charging port"] },
+    { check = "use", parts = ["a USB-C plug in the charging port"] },
+]
 
 [[fault]]
 id = "test-pins-hidden"

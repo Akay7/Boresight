@@ -111,9 +111,13 @@ TOOLS = {
 
 def tool_at(tool: str, at: Vec, way: Vec, turn: float = 0.0) -> m3.Manifold:
     """The tool with its tip at `at`, coming from `way`."""
+    return placed(TOOLS[tool].build().rotate([0, 0, turn]), at, way)
+
+
+def placed(body: m3.Manifold, at: Vec, way: Vec) -> m3.Manifold:
+    """A solid drawn along +z, with its foot at `at` and pointing `way`."""
     about_x, about_y, _ = _facing(way)
-    body = TOOLS[tool].build().rotate([0, 0, turn])
-    # `_facing` turns `way` to +z; the tool goes the other way round.
+    # `_facing` turns `way` to +z; the solid goes the other way round.
     return body.rotate([0, -about_y, 0]).rotate([-about_x, 0, 0]).translate(list(at))
 
 

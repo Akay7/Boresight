@@ -128,6 +128,17 @@
 
 - [x] 7.2 Correct what the review of 2026-12-25 found in the steps, the wiring table and the parts list: the cable measured before it is soldered, which GND pin, the server's token, the charger, the bridges the multimeter looks for, the setup hold, the tools, and the warnings before the glue. Verify that `test_docs` and the full suite pass.
 
+## 8. The camera's place and the front sight
+
+- [x] 8.1 Bring the nose's face to 1 mm ahead of the lens and open the hole 15 degrees wider than the view each way. Verify the view check passes with 14 degrees to spare, and a test that the lens is 0.5 to 1.5 mm behind the nose.
+- [x] 8.2 Replace the full-width hump over the nose with a front sight: a narrow blade on the seam with 45-degree sides. Verify a test of its height and width, and that both halves still print without support.
+
+## 9. A rounder grip, and room for a finger
+
+- [x] 9.1 Round the grip to near an oval, no steeper than 45 degrees to the bed. Verify the girth stays under 100 mm and both halves still print without support.
+- [x] 9.2 Measure the room for the camera's view, a finger, a thumb, the USB cable and the front sight in `boresight-case check --small`. Verify a planted fault for each is caught.
+- [x] 9.3 Lengthen the trigger opening from 14.9 to 17 mm ahead of the keycap, the cable and the guard moved forward with it, and raise the sight above the hammer. Verify that every check passes at 0.25 and 0.35 mm clearance.
+
 ## Workflow follow-up
 
 - A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.

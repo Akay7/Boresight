@@ -75,8 +75,10 @@ is one thickness throughout, and the 27 mm board sets it.
   spans the seam, 13.5 mm into each half.
 - Because the board is 40.5 mm tall, the nose comes down below the frame
   as a chin in front of the trigger.
-- The lens looks out through a hole in the front wall. Half the hole is in
-  each half, so each half prints a notch that opens upward.
+- The lens looks out through a hole in the front wall, its front 1 mm
+  behind the nose: a camera that sits a little askew still sees no plastic,
+  up to 15° beyond its view each way. Half the hole is in each half, so
+  each half prints a notch that opens upward.
 
 **Wiring bay:** behind the board, x −14 to 0. It holds the header pins
 (2.5 mm of plastic and 6 mm of pin) and the solder joints at the pin tips.
@@ -86,8 +88,10 @@ x −75.
 
 **Grip:**
 - Hangs about 15° back from the frame. It is 21 mm deep by 33 mm wide,
-  with 5 mm 45° chamfers on its four long edges: a girth of 99.5 mm
-  measured on the model, and a length of 67.7 mm.
+  near an oval across. From the seam each half curves in at an 18 mm
+  radius to 45°, the most that prints without support, and goes on at that
+  to a flat strip 6 mm wide on the bed. Its girth is 94.9 mm measured on
+  the model, and its length 67.7 mm.
 - The other edges have 3 mm chamfers. The trigger guard's bar is at least
   8 mm deep, so it keeps a flat face.
 - The trigger switch sits in a boss at the top of the grip's front, a
@@ -133,7 +137,8 @@ details. Its 1:1 sketch, with the outline paths in mm, is `sketches/drifter.html
 in this change.
 - **The wild west parts:**
   - a fluted cylinder over the board;
-  - a front sight;
+  - a front sight: a ramp up to a blade 4 mm wide and 11 mm tall on the
+    seam, just above the hammer so that a level eye sees it, with 45° sides so that each half prints it without support;
   - a lug under the camera;
   - a claw hammer;
   - a rounded heel on the grip.
@@ -147,8 +152,8 @@ in this change.
 - **Softened for small hands:**
   - no tip or corner on the outline is rounded less than 4 mm;
   - the vertebrae are smooth, with no notch between them;
-  - the chamfers are 3 mm, and 5 mm on the grip's long edges.
-- **Size:** 126.5 long by 103.8 tall, with a reach of 45.6 mm.
+  - the chamfers are 3 mm, and the grip is rounded.
+- **Size:** 126.5 long by 104.7 tall, with a reach of 45.6 mm.
 - **The grip differs from the sketch:** it is slimmer (21 mm deep, not
   about 30). The sketch's grip measured about 113 mm round, past the
   100 mm limit.
@@ -162,8 +167,8 @@ The outline path is sampled into points, then rounded with 2D offsets of
 
 OCC cannot chamfer the raw Bezier outline more than 1 mm, and it cannot
 taper-extrude it at all. After rounding, the bed edges take a uniform 3 mm
-chamfer. Two wedge cuts then take the grip's straight front and back
-edges to 5 mm.
+chamfer. A lofted cut on each side then takes the grip's straight front
+and back to its round, and blends into the plain chamfer at both ends.
 
 ### Printed on the outer side, seam up
 Each half lies on its flat outer side. Its pockets, grooves and peg holes
@@ -288,7 +293,7 @@ These are the spec's requirements, run on the built meshes:
   - the keycap's and the buttons' travel sweeps clear;
   - every wire's swept solid lies inside its tube.
 - **Camera and antenna:**
-  - the OV2640's view frustum from `optics`, checked out to 60 mm. Only
+  - the OV2640's view frustum from `optics`, 14° wider each way, checked out to 60 mm. Only
     the part through the front wall is cut, so an outline that strays into
     the view fails the check rather than being cut away;
   - metal within 10 mm of the antenna box from `vendor.ESP32_ANTENNA`.

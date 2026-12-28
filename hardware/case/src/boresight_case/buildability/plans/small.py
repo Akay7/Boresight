@@ -8,6 +8,7 @@ from functools import cache
 
 import manifold3d as m3
 
+from boresight_case.buildability import use
 from boresight_case.buildability.leads import bundle_radius
 from boresight_case.buildability.plan import (
     Contact,
@@ -23,6 +24,7 @@ from boresight_case.buildability.plan import (
     Subject,
     Terminal,
     Touch,
+    Use,
 )
 from boresight_case.buildability.registry import Case
 from boresight_case.config import Printer
@@ -45,7 +47,13 @@ from boresight_case.small.assembly import (
     pin_point,
     terminals,
 )
-from boresight_case.vendor import MX_BELOW, MX_PINS, MX_PLATE
+from boresight_case.vendor import (
+    MX_BELOW,
+    MX_PINS,
+    MX_PLATE,
+    MX_TRAVEL,
+    USB_CABLE_D,
+)
 
 OUTSIDE = ((0.0, 30.0, 0.0),)  # out of the left half's side
 SEAMWARD = ((0.0, -40.0, 0.0),)  # out of the open left half
@@ -88,10 +96,10 @@ STEPS = (
     ),
     (
         "On the bench, first cut the USB cable, keep the end with the plug, and strip "
-        "45 mm of its jacket. Cut the braid and every core but red and black back to "
+        "40 mm of its jacket. Cut the braid and every core but red and black back to "
         "the jacket. Hold the bare ends apart, plug it in, and check with a "
         "multimeter that red is +5 V against black: colours can be wrong, so go by "
-        "the meter. Unplug it, and cut the black core to 40 mm. Cut the wires to the "
+        "the meter. Unplug it. Cut the wires to the "
         "lengths in the wiring table. Solder the header ends of the trigger, button "
         "A, button B and GND 1 wires, with GND 1 on the GND beside IO0; the cable's "
         "red core to 5V and its black core to the GND beside 5V; and the trigger "
@@ -225,6 +233,58 @@ def _rooms() -> dict[str, m3.Manifold]:
     return {n: to_manifold(s) for n, s in out.items()}
 
 
+def _uses(gun: SmallGun) -> tuple[Use, ...]:
+    """What a child, an eye, the camera and the cable need."""
+    lens = (L.LENS_FRONT_X, 0.0, L.LENS_Z)
+    out = [
+        Use(
+            "the camera's view",
+            use.view("ov2640", lens),
+            L.VIEW_SPARE_DEG - 1.0,
+            30.0,
+            "degrees to spare each way",
+            ("camera",),
+        ),
+        Use(
+            "a finger on the trigger",
+            use.across((L.KEYCAP_FACE_X, 0.0, L.KEY_Z), MX_TRAVEL),
+            use.CHILD_FINGER + use.FINGER_SPARE,
+            30.0,
+            "mm for its thickness",
+            ("keycap", "trigger switch"),
+        ),
+    ]
+    for n, (x, z) in L.BUTTONS.items():
+        top = (x, L.SIDE_TOP_Y, z)
+        space = use.pressing(top, 1, MX_TRAVEL)
+        cap = (f"keycap {n}", f"button {n}")
+        name = f"a thumb on button {n}"
+        out.append(Use(name, space, use.THUMB, 30.0, "mm for its width", cap))
+    path = paths.sampled(L.CABLE_PATH, L.CABLE_BEND, 2.0)
+    x, z = path[0]
+    lean = math.tan(L.GRIP_LEAN)
+    # On out of the grip, and to just short of where its jacket ends.
+    way = ((x - 30.0 * lean, z - 30.0), *path[:-1])
+    out += [
+        Use(
+            "the USB cable",
+            use.along(way),
+            USB_CABLE_D - 0.2,  # its soft jacket is squeezed a little, to hold it
+            8.0,
+            "mm for its thickness",
+            ("cable", "ESP32-CAM", "capacitor"),
+        ),
+        Use(
+            "the front sight, level with the eye",
+            use.sight_line(L.SIGHT_TOP, -400.0, -60.0),
+            0.5,
+            5.0,
+            "mm of it in sight over the gun's back",
+        ),
+    ]
+    return tuple(out)
+
+
 def subject(gun: SmallGun) -> Subject:
     parts = {n: to_manifold(p.shape) for n, p in gun.printed.items()}
     parts |= {b.label: to_manifold(b.shape) for b in gun.bought}
@@ -259,6 +319,7 @@ def subject(gun: SmallGun) -> Subject:
             },
         },
         rooms=_rooms(),
+        uses=_uses(gun),
         printed={n: to_manifold(p.oriented()) for n, p in gun.printed.items()},
     )
 

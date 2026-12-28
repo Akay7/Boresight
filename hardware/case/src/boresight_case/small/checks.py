@@ -287,7 +287,11 @@ def buttons(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
 
 
 def view(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
-    cone = to_manifold(view_frustum("ov2640", (L.LENS_FRONT_X, 0, L.LENS_Z), 60.0))
+    """Nothing of the gun is in the picture, even with the camera askew."""
+    lens = (L.LENS_FRONT_X, 0, L.LENS_Z)
+    cone = to_manifold(
+        view_frustum("ov2640", lens, 60.0, margin_deg=L.VIEW_SPARE_DEG - 1.0)
+    )
     return C.overlapping(cone, {n: m[n] for n in HALVES}, "view", "ov2640", 0.05)
 
 

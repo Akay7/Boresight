@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 from functools import cache
+from itertools import pairwise
 
 import pytest
 
@@ -37,9 +38,10 @@ def test_the_layouts_own_figures_meet_the_limits():
     assert L.REACH[0] <= reach <= L.REACH[1]
     grip = L.GRIP_TOP_Z - L.GRIP_BOTTOM_Z
     assert L.GRIP_LENGTH[0] <= grip <= L.GRIP_LENGTH[1]
-    # Round the grip: its straight sides less the corners the chamfers cut.
-    c = L.GRIP_CHAMFER
-    girth = 2 * (L.GRIP_DEPTH + 2 * L.HALF_W) - 8 * c + 4 * c * math.sqrt(2)
+    # Round the grip: its two flats, and four times its curve.
+    ys = [L.HALF_W * i / 200 for i in range(201)]
+    curve = [(body.grip_inset(y), y) for y in ys]
+    girth = 2 * L.GRIP_FLAT + 4 * sum(math.dist(a, b) for a, b in pairwise(curve))
     assert girth <= L.GIRTH_MAX
     pts = body.sample(L.OUTLINE)
     xs, zs = [p[0] for p in pts], [p[1] for p in pts]
@@ -98,6 +100,28 @@ def test_the_board_cannot_move():
 
 def test_the_camera_sees_out():
     assert S.view(gun(), meshes()) == []
+
+
+def test_the_lens_is_just_behind_the_nose():
+    """Deep in the nose, a camera a little askew saw the hole's edge."""
+    assert 0.5 <= L.NOSE_FRONT_X - L.LENS_FRONT_X <= 1.5
+    assert L.VIEW_SPARE_DEG >= 15.0
+
+
+def test_the_front_sight_is_a_narrow_blade():
+    """Not one more ridge across the whole width, as it once was."""
+    closed = [m.bounding_box() for m in _over_the_nose(0.0, 1.5)]
+    assert max(b[5] for b in closed) == pytest.approx(L.SIGHT_TOP, abs=0.05)
+    beside = [m.bounding_box() for m in _over_the_nose(7.0, 16.0)]
+    assert max(b[5] for b in beside) <= L.SIGHT_TOP - 4.9  # its sides are 45 degrees
+
+
+def _over_the_nose(y0: float, y1: float):
+    """Each half's top over the nose, from y0 to y1 off the seam."""
+    return [
+        meshes()[LEFT] ^ to_manifold(box(-20, L.NOSE_FRONT_X, y0, y1, -3, 20)),
+        meshes()[RIGHT] ^ to_manifold(box(-20, L.NOSE_FRONT_X, -y1, -y0, -3, 20)),
+    ]
 
 
 def test_a_part_in_the_view_is_caught():
@@ -311,7 +335,8 @@ def test_the_steps_give_the_cables_cores_their_lengths():
     cut = {w.name: w.cut for w in gun().wires}
     text = " ".join(STEPS)
     assert f"strip {cut['cable 5V']} mm of its jacket" in text
-    assert f"cut the black core to {cut['cable GND']} mm" in text
+    # Both alike: the steps say nothing of cutting one shorter.
+    assert cut["cable GND"] == cut["cable 5V"] and "cut the black core" not in text
 
 
 # -- 7.1 the capacitor -----------------------------------------------------------------

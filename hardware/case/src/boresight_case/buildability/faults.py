@@ -13,7 +13,8 @@ import boresight_case.buildability.leads
 import boresight_case.buildability.motion
 import boresight_case.buildability.order
 import boresight_case.buildability.printing
-import boresight_case.buildability.reach  # noqa: F401
+import boresight_case.buildability.reach
+import boresight_case.buildability.use  # noqa: F401
 from boresight_case.buildability import netlist as N
 from boresight_case.buildability.plan import (
     GUN,
@@ -668,3 +669,52 @@ def _no_source(case):
 
 
 __all__ = ["BASES", "GUN"]
+
+
+# -- use -------------------------------------------------------------------------------
+
+
+def _added(case: Case, part: str, x0, x1, y0, y1, z0, z1) -> Case:
+    """The case with a block of plastic grown on one part."""
+    whole = case.subject.parts[part] + _box(x0, x1, y0, y1, z0, z1)
+    return case.broken(subject=case.subject.with_part(part, whole))
+
+
+@fault("use", "a rim round the lens", "small", "the camera's view", "small-left")
+def _rim(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    x, z = L.NOSE_FRONT_X, L.LENS_Z
+    return _added(case, "small-left", x, x + 8, -8, 8, z + 6, z + 9)
+
+
+@fault("use", "a trigger guard too close", "small", "a finger on the trigger")
+def _guard(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    x = L.HOLE_FRONT_X
+    return _added(case, "small-right", x - 3, x + 1, -16, 0, -48, -28)
+
+
+@fault("use", "a bar over a side button", "small", "a thumb on button A")
+def _bar_over(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    x, z = L.BUTTONS["A"]
+    y = L.HALF_W
+    return _added(case, "small-left", x - 12, x + 12, y - 1, y + 6, z + 7, z + 11)
+
+
+@fault("use", "a pinched cable", "small", "the USB cable", "small-right")
+def _pinched(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    x = L.grip_mid_x(-60.0)
+    return _added(case, "small-right", x - 3, x + 3, -1, 1.5, -61, -59)
+
+
+@fault("use", "a sight behind the hammer", "small", "the front sight")
+def _hidden(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    return _added(case, "small-left", -92, -86, 0, 10, 5, L.SIGHT_TOP + 1)

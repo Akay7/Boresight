@@ -25,10 +25,11 @@ from build123d import (
     Wire,
     chamfer,
     extrude,
+    loft,
     mirror,
 )
 
-from boresight_case.geom import X, Y, box, cylinder, prism, union
+from boresight_case.geom import X, Y, Z, box, cylinder, prism, union
 from boresight_case.interfaces import Fit
 from boresight_case.optics import view_frustum
 from boresight_case.small import layout as L
@@ -115,42 +116,81 @@ def profile() -> Face:
 # -- the slabs -------------------------------------------------------------------------
 
 
-def _grip_wedge(side: int, back: bool) -> Part:
-    """Cuts the grip's long edge on the bed from CHAMFER to GRIP_CHAMFER,
-    along the straight stretch of its front or back line."""
+def grip_inset(y: float) -> float:
+    """How far the round grip's surface is inside the outline, `y` out from
+    the seam: an arc, then 45 degrees to the flat strip on the bed."""
+    r = L.GRIP_ROUND
+    lean = r * (1 - math.sqrt(0.5))  # the arc's inset where it reaches 45 degrees
+    slope = (L.GRIP_DEPTH - L.GRIP_FLAT) / 2 - lean  # what is left, at 45 degrees
+    start = L.HALF_W - slope - r * math.sqrt(0.5)
+    if y <= start:
+        return 0.0
+    if y >= L.HALF_W - slope:
+        return lean + y - (L.HALF_W - slope)
+    return r - math.sqrt(r * r - (y - start) ** 2)
+
+
+def _grip_round(side: int, back: bool) -> Part:
+    """Cuts the grip's front or back to its round, along its straight run;
+    at the run's ends it blends into the plain chamfer."""
     z0, z1 = L.GRIP_BACK_RUN if back else L.GRIP_FRONT_RUN
     line_x = L.grip_back_x if back else L.grip_front_x
-    p0 = (line_x(z0), z0)
-    p1 = (line_x(z1), z1)
-    along = (p1[0] - p0[0], p1[1] - p0[1])
-    length = math.hypot(*along)
-    ax, az = along[0] / length, along[1] / length
-    # The normal into the grip, in the side view.
-    nx, nz = (az, -ax) if back else (-az, ax)
-    if nx * (L.grip_mid_x(z0) - p0[0]) < 0:
-        nx, nz = -nx, -nz
-    c = L.GRIP_CHAMFER
-    # In the plane (inward normal, outward y): the part beyond the chamfer.
+    length = (z0 - z1) / math.cos(L.GRIP_LEAN)
+    inward = 1 if back else -1
+    normal = (inward * math.cos(L.GRIP_LEAN), 0.0, -inward * math.sin(L.GRIP_LEAN))
+    blend = [L.GRIP_BLEND * i / 6 for i in range(7)]
+    ys = [L.HALF_W * i / 24 for i in range(25)] + [L.HALF_W + 1.0]
+
+    def section(s: float) -> Face:
+        t = min(s, length - s, L.GRIP_BLEND) / L.GRIP_BLEND
+        t = t * t * (3 - 2 * t)
+        z = z0 - s * math.cos(L.GRIP_LEAN)
+
+        def point(d: float, y: float) -> tuple[float, float, float]:
+            return (line_x(z) + d * normal[0], side * y, z + d * normal[2])
+
+        # Just outside the plain chamfer at the ends, so no faces coincide.
+        plain = [max(0.0, y - L.HALF_W + L.CHAMFER) - 0.02 for y in ys]
+        curve = [
+            point((1 - t) * p + t * grip_inset(y), y)
+            for p, y in zip(plain, ys, strict=True)
+        ]
+        edge = [*curve, point(-3.0, ys[-1]), point(-3.0, 0.0)]
+        return Face(Wire.make_polygon(edge, close=True))
+
+    along = sorted({*blend, *(length - b for b in blend)})
+    return Part(loft([section(s) for s in along], ruled=True).wrapped)
+
+
+def _sight(side: int) -> Part:
+    """This half of the front sight: its side view, rounded with the outline
+    so that its roots are too, cut to 45-degree sides."""
+    whole = Face(_wire(sample(L.OUTLINE))) + Face(_wire(sample(L.SIGHT)))
+    outer = whole.faces()[0].outer_wire()
+    face = Face(_round(outer, L.ROUND_CONVEX, L.ROUND_CONCAVE, True))
+    x0, x1 = L.SIGHT[0][0] - L.ROUND_CONCAVE - 2.0, L.NOSE_FRONT_X
+    base = -1.0
+    half = L.SIGHT_HALF_TOP + L.SIGHT_TOP - base
     pts = [
-        (-3.0, L.HALF_W - c - 3.0),
-        (c + 3.0, L.HALF_W + 3.0),
-        (-3.0, L.HALF_W + 3.0),
+        (0.0, base),
+        (half, base),
+        (L.SIGHT_HALF_TOP, L.SIGHT_TOP),
+        (0.0, L.SIGHT_TOP),
     ]
-    wedge = prism((p0[0], 0.0, p0[1]), (nx, 0.0, nz), Y, pts, length)
-    # prism extrudes along x_dir x y_dir; make sure that runs from p0 to p1.
-    d = (nx * 0 - nz * 1, 0.0, nx * 1 - 0)  # (n x y) for n in the xz-plane
-    if d[0] * ax + d[2] * az < 0:
-        wedge = Location((ax * length, 0.0, az * length)) * wedge
-    return wedge if side > 0 else mirror(wedge, Plane.XZ)
+    wedge = prism((x0, 0.0, 0.0), (0, side, 0), Z, pts, x1 - x0)
+    if wedge.bounding_box().min.X < x0 - 0.1:  # its axis is the other way
+        wedge = Location((x1 - x0, 0.0, 0.0)) * wedge
+    return extrude(face, amount=L.HALF_W, dir=(0, side, 0)) & wedge
 
 
 def _slab(side: int) -> Part:
     """The outline extruded from the seam to the outer side, its bed edges
-    chamfered."""
+    chamfered, and the front sight on top."""
     body = extrude(profile(), amount=L.HALF_W, dir=(0, side, 0))
     bed = body.faces().sort_by(Axis.Y)[-1 if side > 0 else 0]
     body = chamfer(bed.edges(), L.CHAMFER)
-    return body - _grip_wedge(side, True) - _grip_wedge(side, False)
+    body = body - _grip_round(side, True) - _grip_round(side, False)
+    return body + _sight(side)
 
 
 # -- the cuts both halves share --------------------------------------------------------
@@ -201,9 +241,13 @@ def _board_pocket(fit: Fit) -> Part:
     lens = cylinder(
         (cam_x, 0, L.LENS_Z), X, OV2640_LENS_D / 2 + c, L.NOSE_FRONT_X + 2 - cam_x
     )
-    # Through the front wall only: the view beyond is checked, not cut.
+    # Through the front wall only, and wider than the view, for a camera that
+    # sits a little askew: the view beyond is checked, not cut.
     view = view_frustum(
-        "ov2640", (L.LENS_FRONT_X, 0, L.LENS_Z), L.NOSE_FRONT_X + 1 - L.LENS_FRONT_X
+        "ov2640",
+        (L.LENS_FRONT_X, 0, L.LENS_Z),
+        L.NOSE_FRONT_X + 1 - L.LENS_FRONT_X,
+        margin_deg=L.VIEW_SPARE_DEG,
     )
     # Behind: the module with its antenna, and the regulator and PSRAM.
     module = box(

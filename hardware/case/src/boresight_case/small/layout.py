@@ -47,7 +47,12 @@ ROUND_CONVEX = 4.0  # every outside corner of the outline is at least this round
 ROUND_CONCAVE = 3.0
 HOLE_ROUND = 1.5  # the trigger opening's corners
 CHAMFER = 3.0  # 45 degrees, round every edge on the bed
-GRIP_CHAMFER = 5.0  # on the grip's four long edges: keeps its girth down
+# The grip is near an oval across: from the seam each half curves in at this
+# radius until it leans 45 degrees, the most that prints without support,
+# and goes on at that to a flat strip this wide on the bed.
+GRIP_ROUND = 18.0
+GRIP_FLAT = 6.0
+GRIP_BLEND = 8.0  # along the grip, from the round back to the plain chamfer
 
 GRIP_LEAN = math.radians(15.0)
 GRIP_TOP_Z = -26.0  # where the grip meets the frame's underside
@@ -71,9 +76,9 @@ def grip_mid_x(z: float) -> float:
 
 
 # The straight stretches of the grip's front and back lines (z ranges),
-# where the grip chamfer runs; the rounding takes the rest.
-GRIP_FRONT_RUN = (-62.0, -86.0)
-GRIP_BACK_RUN = (-38.0, -73.0)
+# where the grip is round; the outline's own rounding takes the rest.
+GRIP_FRONT_RUN = (-60.5, -88.0)
+GRIP_BACK_RUN = (-35.0, -77.0)
 
 
 def _bumps(x0: float, x1: float, n: int, h: float) -> list:
@@ -89,19 +94,24 @@ def _bumps(x0: float, x1: float, n: int, h: float) -> list:
 
 # The outline as a path: a start point, then ("L", p), ("Q", c, p) or
 # ("C", c1, c2, p), in (x, z).
+# The nose's front face, just ahead of the lens (LENS_FRONT_X): deep enough
+# to keep a knock off the glass, too shallow to be in the picture.
+LENS_RECESS = 1.0
+NOSE_FRONT_X = ESP32_PCB + ESP32_SD + 0.3 + OV2640_BODY_T + OV2640_LENS_L + LENS_RECESS
+_N = NOSE_FRONT_X
 OUTLINE = [
-    (14.0, -6.0),
+    (_N, -6.0),
     # nose front, and the lug under the camera like an ejector rod
-    ("L", (14.0, -27.0)),
+    ("L", (_N, -27.0)),
     ("Q", (21.0, -27.0), (27.0, -30.5)),
     ("Q", (30.0, -34.5), (27.0, -38.5)),
-    ("Q", (22.0, -40.5), (14.0, -41.0)),
-    ("L", (14.0, -43.0)),
-    ("Q", (14.0, -47.0), (10.0, -47.0)),
+    ("Q", (22.0, -40.5), (_N, -41.0)),
+    ("L", (_N, -43.0)),
+    ("Q", (_N, -47.0), (_N - 4.0, -47.0)),
     # the chin, curving down into the trigger guard
-    ("L", (-4.0, -47.0)),
-    ("Q", (-12.0, -48.0), (-14.0, -54.0)),
-    ("Q", (-17.0, -58.5), (-30.0, -58.5)),
+    ("L", (-1.5, -47.0)),
+    ("Q", (-9.5, -48.0), (-11.5, -54.0)),
+    ("Q", (-14.5, -58.5), (-27.5, -58.5)),
     ("L", (grip_front_x(-58.5), -58.5)),
     # the grip's front, its foot and the rounded heel
     ("L", (grip_front_x(-88.0), -88.0)),
@@ -121,31 +131,44 @@ OUTLINE = [
     ("Q", (-94.0, 11.0), (-88.0, 10.0)),
     ("Q", (-85.0, 9.0), (-86.0, 4.0)),
     ("Q", (-86.5, 1.0), (-82.0, 0.0)),
-    # vertebrae along the top strap, then the front sight
+    # vertebrae along the top strap
     ("L", (-78.0, 0.0)),
     *_bumps(-78.0, -38.0, 3, 2.4),
-    ("L", (-1.0, 0.0)),
-    ("Q", (0.0, 4.5), (4.0, 4.5)),
-    ("Q", (8.0, 4.5), (9.0, 0.0)),
-    ("L", (10.0, 0.0)),
-    ("Q", (14.0, 0.0), (14.0, -4.0)),
-    ("L", (14.0, -6.0)),
+    ("L", (_N - 4.0, 0.0)),
+    ("Q", (_N, 0.0), (_N, -4.0)),
+    ("L", (_N, -6.0)),
 ]
+
+# The front sight: a ramp up to a blade on the seam, over the nose. In the
+# side view it is rounded like the outline. Seen from behind it is a narrow
+# top with 45-degree sides, so each half prints it without support.
+SIGHT = [
+    (-21.0, -2.0),
+    ("L", (-21.0, 0.0)),
+    ("L", (-4.0, 11.0)),
+    ("L", (2.5, 11.0)),
+    ("L", (5.0, 0.0)),
+    ("L", (5.0, -2.0)),
+]
+SIGHT_TOP = 11.0  # above the hammer, so a level eye sees it
+SIGHT_HALF_TOP = 2.0  # half the blade's width along its top
 
 # The trigger opening, inside the guard. Its back edge is the switch's
 # plate: straight from the frame's underside to below the keycap.
 PLATE_X = -49.5  # the plate's front face: where the switch's housing rests
+HOLE_FRONT_X = -17.7  # room for a finger before the keycap; the cable is ahead
+_H = HOLE_FRONT_X
 HOLE = [
-    (-20.0, -31.0),
-    ("L", (-20.0, -42.0)),
-    ("Q", (-20.0, -50.0), (-28.0, -50.0)),
+    (_H, -31.0),
+    ("L", (_H, -42.0)),
+    ("Q", (_H, -50.0), (_H - 8.0, -50.0)),
     ("L", (-44.0, -50.0)),
     ("Q", (PLATE_X, -50.0), (PLATE_X, -45.0)),
     ("L", (PLATE_X, -28.0)),
     ("Q", (PLATE_X, GRIP_TOP_Z), (PLATE_X + 2.0, GRIP_TOP_Z)),
-    ("L", (-24.0, GRIP_TOP_Z)),
-    ("Q", (-20.0, GRIP_TOP_Z), (-20.0, -30.0)),
-    ("L", (-20.0, -31.0)),
+    ("L", (_H - 4.0, GRIP_TOP_Z)),
+    ("Q", (_H, GRIP_TOP_Z), (_H, -30.0)),
+    ("L", (_H, -31.0)),
 ]
 
 # -- the board and camera --------------------------------------------------------------
@@ -156,7 +179,7 @@ BOARD_CZ = BOARD_TOP_Z - ESP32_H / 2  # the board turned antenna-down
 LENS_Z = BOARD_CZ - ESP32_LENS[1]
 OV2640_BACK_X = BOARD_BACK_X + ESP32_PCB + ESP32_SD + 0.3  # on the micro-SD slot
 LENS_FRONT_X = OV2640_BACK_X + OV2640_BODY_T + OV2640_LENS_L
-NOSE_FRONT_X = 14.0
+VIEW_SPARE_DEG = 15.0  # the nose keeps this far out of the picture, each way
 # The wiring bay behind the board: the header pins and their joints. Its
 # sides stop short of the board's edges, which rest on lips behind them.
 BAY = (-14.0, BOARD_BACK_X, 12.95, -26.5, -2.5)  # x0, x1, half-width, z0, z1
@@ -229,14 +252,14 @@ ROUTES = {
 MOUTH_DEPTH = 2.5
 MOUTHS = ((-31.0, -26.1, "upper"), (-53.5, -49.0, "between"))
 # Up the grip along its middle, forward through the trigger
-# guard, up the chin behind the board (12.5 mm clear of the antenna) and
+# guard, up the chin behind the board (10.2 mm clear of the antenna) and
 # into the bay's bottom.
 CABLE_PATH = [
     (grip_mid_x(-98.0), -98.0),
     (grip_mid_x(-54.25), -54.25),
-    (-15.5, -54.25),
-    (-15.5, -33.0),
-    (-12.0, -27.0),
+    (-13.2, -54.25),
+    (-13.2, -33.0),
+    (-11.5, -27.0),
 ]
 
 # Two wells round the cable, on its straight run up the grip: hot glue in
@@ -287,8 +310,8 @@ STROKES = [
     # flutes on the cylinder
     *[_arc(-10.0, 6.0, z, 2.5) for z in (-14.0, -22.0, -30.0, -38.0)],
     # the veins through the grip
-    _vein(-40.0, -84.0, 2.0, 0.0),
-    _vein(-56.0, -72.0, 1.2, 3.2),
+    _vein(-40.0, -84.0, 1.9, 0.0),
+    _vein(-40.0, -84.0, -1.9, 0.0),
     # the line along the frame, and along the lug
     [(-72.0, -24.5), (-53.0, -24.5)],
     [(16.0, -33.5), (25.0, -34.5)],

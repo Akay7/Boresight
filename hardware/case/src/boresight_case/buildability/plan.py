@@ -10,7 +10,7 @@ placed as one.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 
 import manifold3d as m3
@@ -245,6 +245,19 @@ class Glue:
 
 
 @dataclass(frozen=True)
+class Use:
+    """Something the finished gun must have room for, as a space that grows
+    with one size (see `use`)."""
+
+    name: str
+    space: Callable[[float], m3.Manifold]
+    needs: float
+    most: float  # as far as it is worth measuring
+    unit: str
+    on: tuple[str, ...] = ()  # the parts it is meant to touch
+
+
+@dataclass(frozen=True)
 class Subject:
     """One gun, as the checks see it."""
 
@@ -269,6 +282,8 @@ class Subject:
     tests: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     # Spaces that must stay clear in the finished gun, by what they are for.
     rooms: Mapping[str, m3.Manifold] = field(default_factory=dict)
+    # What its user needs room for.
+    uses: tuple[Use, ...] = ()
     # Printed parts, in their print orientation.
     printed: Mapping[str, m3.Manifold] = field(default_factory=dict)
 
