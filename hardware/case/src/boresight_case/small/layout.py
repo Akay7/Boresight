@@ -26,9 +26,9 @@ from boresight_case.vendor import (
     KEYCAP,
     KEYCAP_SKIRT,
     MX_BELOW,
+    MX_CUTOUT,
     MX_PINS,
     MX_PLATE,
-    MX_TRAVEL,
     OV2640_BODY_T,
     OV2640_LENS_L,
 )
@@ -52,7 +52,7 @@ HALF_W = ESP32_W / 2 + 3.0  # each half's thickness: the board sets it
 ROUND_CONVEX = 4.0  # every outside corner of the outline is at least this round
 ROUND_CONCAVE = 3.0
 HOLE_ROUND = 1.5  # the trigger opening's corners
-CHAMFER = 3.0  # 45 degrees, round every edge on the bed
+CHAMFER = 2.0  # 45 degrees, round every edge on the bed; more would meet the wells
 # The grip is near an oval across: from the seam each half curves in at this
 # radius until it leans 45 degrees, the most that prints without support,
 # and goes on at that to a flat strip this wide on the bed.
@@ -87,16 +87,19 @@ GRIP_FRONT_RUN = (-60.5, -88.0)
 GRIP_BACK_RUN = (-35.0, -77.0)
 
 
-def _bumps(x0: float, x1: float, n: int, h: float) -> list:
-    """Low vertebrae along the top: smooth bumps with no notch between."""
+def _bumps(x0: float, x1: float, n: int, z: float, h: float) -> list:
+    """Low vertebrae along the top, from z up: smooth bumps with no notch
+    between."""
     out = []
     p = (x1 - x0) / n
     for k in range(n):
         x = x0 + k * p
-        out.append(("C", (x + 0.225 * p, 0.0), (x + 0.225 * p, h), (x + p / 2, h)))
-        out.append(("C", (x + 0.775 * p, h), (x + 0.775 * p, 0.0), (x + p, 0.0)))
+        out.append(("C", (x + 0.225 * p, z), (x + 0.225 * p, h), (x + p / 2, h)))
+        out.append(("C", (x + 0.775 * p, h), (x + 0.775 * p, z), (x + p, z)))
     return out
 
+
+STRAP_Z = 0.6  # the gun's top: high enough for a wall over the side keycaps' wells
 
 # The outline as a path: a start point, then ("L", p), ("Q", c, p) or
 # ("C", c1, c2, p), in (x, z).
@@ -138,12 +141,12 @@ OUTLINE = [
     ("Q", (-98.0, -2.0), (-96.0, 5.0)),
     ("Q", (-94.0, 11.0), (-88.0, 10.0)),
     ("Q", (-85.0, 9.0), (-86.0, 4.0)),
-    ("Q", (-86.5, 1.0), (-82.0, 0.0)),
+    ("Q", (-86.5, 1.0), (-82.0, STRAP_Z)),
     # vertebrae along the top strap
-    ("L", (-78.0, 0.0)),
-    *_bumps(-78.0, -38.0, 3, 2.4),
-    ("L", (_N - 4.0, 0.0)),
-    ("Q", (_N, 0.0), (_N, -4.0)),
+    ("L", (-78.0, STRAP_Z)),
+    *_bumps(-78.0, -38.0, 3, STRAP_Z, 2.6),
+    ("L", (_N - 4.0, STRAP_Z)),
+    ("Q", (_N, STRAP_Z), (_N, STRAP_Z - 4.0)),
     ("L", (_N, -6.0)),
 ]
 
@@ -151,12 +154,12 @@ OUTLINE = [
 # side view it is rounded like the outline. Seen from behind it is a narrow
 # top with 45-degree sides, so each half prints it without support.
 SIGHT = [
-    (-21.0, -2.0),
-    ("L", (-21.0, 0.0)),
+    (-21.0, STRAP_Z - 2.0),
+    ("L", (-21.0, STRAP_Z)),
     ("L", (-4.0, 11.0)),
     ("L", (2.5, 11.0)),
-    ("L", (5.0, 0.0)),
-    ("L", (5.0, -2.0)),
+    ("L", (5.0, STRAP_Z)),
+    ("L", (5.0, STRAP_Z - 2.0)),
 ]
 SIGHT_TOP = 11.0  # above the hammer, so a level eye sees it
 SIGHT_HALF_TOP = 2.0  # half the blade's width along its top
@@ -266,19 +269,32 @@ OVER_SWITCH_Z = -27.7  # the wires' height there
 # its keycap stands out. The plate lies right at the seam: the switch and its
 # wires are all in the right half, as deep as they can go, which leaves room
 # in the left one for a tall keycap and its travel.
-BUTTONS = {"A": (-40.0, -13.0), "B": (-62.5, -13.0)}
+BUTTONS = {"A": (-40.0, -12.5), "B": (-62.5, -12.5)}
 SIDE_PLATE_Y = MX_PLATE  # the plate's outer face
 SIDE_KEYCAP_Y = SIDE_PLATE_Y + KEYCAP_SKIRT  # the keycap's skirt, at rest
 SIDE_TOP_Y = SIDE_KEYCAP_Y + KEYCAP[2]
 SIDE_PROUD = SIDE_TOP_Y - HALF_W  # the keycap's top past the side
 SIDE_PINS_Y = SIDE_PLATE_Y - MX_PLATE - MX_BELOW - MX_PINS  # across the seam
-# The well takes the keycap's whole travel, and ends just short of the plate in
-# a 45-degree step, so that the plate's ledge is narrow enough to print.
-SIDE_WELL_Y = SIDE_KEYCAP_Y - MX_TRAVEL - 0.05
-PIN_ROOM = 1.5  # beyond every switch's pins, for the solder on them
-SIDE_POCKET_TOP_Z = -4.0  # above the body, room for its wires
-SIDE_POCKET_SPARE = 1.5  # beside the body, round each side, for wires
+# Room round the keycap in its well. A cap up to 18.2 mm wide rocks on its stem
+# by a few tenths, and a printed hole comes out smaller than drawn, most of all
+# in its first layers, which are the well's mouth.
+SIDE_CAP_ROOM = 0.9
+SIDE_WELL_HALF = KEYCAP[0] / 2 + SIDE_CAP_ROOM
 LEDGE_MAX = 1.5  # the housing rests on a ledge this wide at most
+# From the well to the plate there are two such ledges with a 45-degree slope
+# between them, each narrow enough to print without support, where one would
+# be too wide. So the floor under the keycap's skirt is lower than a plain
+# slope's, and the pressed keycap stays clear of it.
+SIDE_LEDGE_HALF = MX_CUTOUT / 2 + LEDGE_MAX - 0.2  # the plate's, by the housing
+SIDE_FLOOR_STEP = 0.5  # the well's floor is this far above the plate
+SIDE_WELL_Y = SIDE_PLATE_Y + SIDE_FLOOR_STEP
+# The floor's outer edge slopes too, away from the wires' grooves behind it.
+SIDE_FLOOR_SLOPE = 0.6
+# What `checks.cap_room` asks for round and under every keycap, pressed or not.
+CAP_ROOM, CAP_ROOM_UNDER = 0.8, 0.4
+PIN_ROOM = 1.5  # beyond every switch's pins, for the solder on them
+SIDE_POCKET_TOP_Z = -3.5  # above the body, room for its wires
+SIDE_POCKET_SPARE = 1.5  # beside the body, round each side, for wires
 
 # -- locating pegs (right half) and their holes (left half) ----------------------------
 
@@ -297,7 +313,7 @@ SLACK = 10.0  # added to each wire's path when cut
 # the trigger switch.
 ROUTES = {
     # It dips at the bay, to pass under the capacitor.
-    "upper": {"path": [(-14.0, -16.5), (-25.5, -13.0), (-29.3, -13.0)], "wires": 3},
+    "upper": {"path": [(-14.0, -16.5), (-25.5, -13.0), (-28.4, -13.0)], "wires": 3},
     "between": {"path": [(-49.55, -13.0), (-52.95, -13.0)], "wires": 2},
     "lower": {
         "path": [(-14.0, -23.7), (-54.3, -23.7), (PLATE_X - 4.5, -27.7)],
@@ -308,9 +324,9 @@ ROUTES = {
 # The side switches' pockets are in the right half only, so where wires go
 # into one, that half has a recess for them to dip into: (x0, x1, route).
 MOUTH_DEPTH = 3.8
-MOUTHS = ((-31.0, -25.5, "upper"), (-53.5, -49.0, "between"))
+MOUTHS = ((-31.0, -24.6, "upper"), (-53.5, -49.0, "between"))
 # And one below button B's pocket, for the wire to the trigger: x0, x1, z0, z1.
-GND3_MOUTH = (-59.9, -52.7, -25.7, -20.9)
+GND3_MOUTH = (-59.9, -52.7, -25.7, -20.3)
 GND3_DEPTH = 2.2
 # Up the grip along its middle, forward through the trigger
 # guard, up the chin behind the board (10.2 mm clear of the antenna) and

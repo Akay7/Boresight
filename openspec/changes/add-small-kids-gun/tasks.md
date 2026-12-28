@@ -180,6 +180,10 @@
 - [x] 17.1 Take the measured sizes into the models: a board 27.3 mm wide, and a keycap whose top is 17.43 mm above the plate. Verify that both guns pass with a board up to 27.4 mm wide.
 - [x] 17.2 Sink the side switches to the seam and the trigger switch 3.6 mm deeper, so that only the keycaps show, with wells for a skirt that comes to 1 mm from the plate when pressed. Verify that the finger's 17 mm of room is kept, and that keycaps from 14.6 to 18.4 mm fit.
 
+## 18. Room round the side keycaps
+
+- [x] 18.1 Widen the side wells from 0.25 to 0.9 mm round the keycap and leave 0.5 mm under it when pressed. Verify with a check that asks for this room, with a planted fault for a tight well and for a shallow one, that both halves still print without support, and that the wires' grooves keep a wall to the wells.
+
 ## Workflow follow-up
 
 - A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.

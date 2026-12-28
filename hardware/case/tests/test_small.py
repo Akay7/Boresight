@@ -173,7 +173,7 @@ def test_the_outside_is_closed_but_for_its_openings():
         (LEFT, (-1, 1, 12, 20, -20, -16)),  # a hole through the side
         (LEFT, (-10, 0, 12, 16.2, -24, -10)),  # 0.3 mm left of the side
         (RIGHT, (-70, -60, -6, 0, -70, -60)),  # the grip's front opened
-        (LEFT, (-22, -16, 1, 5, -6, -0.4)),  # 0.4 mm over the capacitor
+        (LEFT, (-22, -16, 1, 5, -6, L.STRAP_Z - 0.4)),  # 0.4 mm over the capacitor
     ),
 )
 def test_a_hole_or_a_thin_place_in_the_outside_is_caught(half, cut):
@@ -226,6 +226,44 @@ def test_a_side_keycap_that_cannot_travel_is_caught():
     assert [p.parts for p in S.travel(gun(), m)] == [("keycap A",)]
 
 
+def test_every_keycap_has_room_round_it_and_under_it():
+    assert S.cap_room(gun(), meshes()) == []
+
+
+def test_a_well_as_tight_as_the_first_ones_is_caught():
+    """They were 18.5 mm wide, 0.25 mm from the cap: it touched nothing in
+    the drawing, and would have jammed in the print."""
+    x, z = L.BUTTONS["A"]
+    y0, y1 = L.SIDE_WELL_Y, L.HALF_W
+    w = L.SIDE_WELL_HALF
+    ring = box(x - w, x + w, y0, y1, z - w, z + w)
+    ring -= box(x - 9.25, x + 9.25, y0 - 1, y1 + 1, z - 9.25, z + 9.25)
+    m = dict(meshes())
+    m[LEFT] = m[LEFT] + to_manifold(ring)
+    assert S.travel(gun(), m) == []
+    assert [p.parts for p in S.cap_room(gun(), m)] == [("keycap A",)]
+
+
+def test_a_well_with_no_room_under_the_pressed_keycap_is_caught():
+    m = dict(meshes())
+    m["keycap B"] = m["keycap B"].translate([0, -0.4, 0])
+    assert S.travel(gun(), m) == []
+    assert [p.parts for p in S.cap_room(gun(), m)] == [("keycap B",)]
+
+
+@pytest.mark.parametrize("clearance", [0.25, 0.4])
+def test_the_wells_leave_a_wall_to_the_wires_grooves(clearance):
+    fit = Fit(clearance=clearance)
+    wells, grooves = to_manifold(body.side_wells(fit)), to_manifold(body._grooves(fit))
+    assert wells.min_gap(grooves, 5.0) >= 0.7
+
+
+def test_a_well_too_near_the_sides_edge_is_caught(monkeypatch):
+    monkeypatch.setitem(L.BUTTONS, "B", (-62.5, -11.5))
+    found = S.cap_room(gun(), meshes())
+    assert [p.parts for p in found] == [("button B",)]
+
+
 # -- 6.3 ledges ---------------------------------------------------------------------
 
 
@@ -274,7 +312,6 @@ def test_raising_the_clearance_opens_every_fit_and_every_check_passes():
         (body._board_pocket, "Y"),
         (body._switch_pocket, "Y"),
         (body.side_pockets, "X"),
-        (body.side_wells, "X"),
         (body._peg_holes, "Z"),
         (body.capacitor_pocket, "Y"),
     ):
@@ -368,9 +405,11 @@ def test_low_and_tall_keycaps_fit(top):
     more = top - KEYCAP_TOP
     proud = L.SIDE_PROUD + more
     assert -1.0 <= proud <= L.BUTTON_PROUD[1]
-    assert L.SIDE_KEYCAP_Y - MX_TRAVEL > L.SIDE_WELL_Y  # its whole travel
-    # Pressed, its skirt stops 1 to 2 mm from the plate, by hand on a switch.
-    assert L.SIDE_WELL_Y - L.SIDE_PLATE_Y < 1.0
+    # Pressed, its skirt stops 1 to 2 mm from the plate, by hand on a switch:
+    # still above the well's floor.
+    pressed = L.SIDE_KEYCAP_Y - MX_TRAVEL
+    assert pressed == pytest.approx(L.SIDE_PLATE_Y + 1.0)
+    assert pressed - L.SIDE_WELL_Y >= L.CAP_ROOM_UNDER
     reach = L.KEYCAP_FACE_X + more - L.grip_back_x(L.KEY_Z)
     assert L.REACH[0] <= reach <= L.REACH[1]
     # From the cap's face to the guard ahead of it.
@@ -479,7 +518,7 @@ def test_the_capacitors_pocket_leaves_walls_round_it():
         r = body.wire_radius(L.ROUTES["upper"]["wires"]) + clearance
         groove = to_manifold(paths.groove(path, r, L.MIN_BEND))
         assert pocket.min_gap(groove, 5.0) >= 1.2
-        assert -pocket.bounding_box()[5] >= 2.0  # the top strap is at z = 0
+        assert L.STRAP_Z - pocket.bounding_box()[5] >= 2.0
 
 
 def test_the_slots_ridges_grip_the_board_on_both_faces():

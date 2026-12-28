@@ -92,7 +92,7 @@ x −75.
   radius to 45°, the most that prints without support, and goes on at that
   to a flat strip 6 mm wide on the bed. Its girth is 94.9 mm measured on
   the model, and its length 67.7 mm.
-- The other edges have 3 mm chamfers. The trigger guard's bar is at least
+- The other edges have 2 mm chamfers. The trigger guard's bar is at least
   8 mm deep, so it keeps a flat face.
 - The trigger switch sits in a boss at the top of the grip's front, a
   little ahead of the grip's front line, which keeps the reach at 42–50 mm
@@ -107,10 +107,12 @@ x −75.
 
 **Spare buttons:**
 - Two more MX switches, each with a standard 1u keycap, on the left side of
-  the frame at x −62.5 and −40 and z −13. That is about 15 and 38 mm
-  forward of the grip's back and 13 mm above the grip.
-- Each keycap sits in a well 18.5 mm square, deep enough for its 4 mm of
-  travel. A cap 17.4 mm above the plate stands 2.2 mm out, which makes the
+  the frame at x −62.5 and −40 and z −12.5. That is about 15 and 38 mm
+  forward of the grip's back and 13.5 mm above the grip.
+- Each keycap sits in a well 19.8 mm square, 0.9 mm wider than the cap on
+  each side whatever the printer's clearance is: a cap rocks on its stem,
+  and the well's mouth is the print's first layers, which spread. The
+  well's floor is 0.5 mm below the pressed cap's skirt. A cap 17.4 mm above the plate stands 2.2 mm out, which makes the
   gun 36 mm wide there and 34 mm elsewhere.
 - The switch's plate is 1.5 mm of the left half, right at the seam. The
   switch's body and pins lie wholly in a pocket in the right
@@ -153,7 +155,7 @@ in this change.
 - **Softened for small hands:**
   - no tip or corner on the outline is rounded less than 4 mm;
   - the vertebrae are smooth, with no notch between them;
-  - the chamfers are 3 mm, and the grip is rounded.
+  - the chamfers are 2 mm, and the grip is rounded.
 - **Size:** 126.5 long by 104.7 tall, with a reach of 45.6 mm.
 - **The grip differs from the sketch:** it is slimmer (21 mm deep, not
   about 30). The sketch's grip measured about 113 mm round, past the
@@ -174,7 +176,8 @@ and back to its round, and blends into the plain chamfer at both ends.
 ### Printed on the outer side, seam up
 Each half lies on its flat outer side. Its pockets, grooves and peg holes
 open upward from the seam face. The two keycap wells open onto the bed;
-they narrow by a 45° step and a 1 mm ledge, so they need no support. Each
+they narrow by two short ledges with a 45° slope between, so they need no
+support. Each
 edge on the bed has a 45° chamfer.
 
 *Alternative:* printing on the seam face, so the outside is the top surface.
@@ -216,15 +219,17 @@ are trapped behind the front wall.
 - Each is held like the trigger: its housing rests on a 1.5 mm plate round
   a 14 mm cut-out, and its clips catch behind the plate.
 - Toward the outside, the well and the hole for the housing open onto the
-  bed when the half prints. So the housing rests on a ledge 1 mm wide,
+  bed when the half prints. So the housing rests on a ledge 1.3 mm wide,
   which prints as a short overhang off the wall; the spec allows ledges up
   to 1.5 mm.
 - It goes in from outside, before it is wired: a wired switch cannot
   pass the cut-out with its wires joined to the board and the other
   switches. Its pins stand 7 mm out of the left half's seam face, where
   its wires are soldered in place.
-- Between the hole for the housing (16.1 mm) and the keycap's well
-  (18.5 mm), the step is a 45° slope, so it needs no allowance.
+- Between that ledge and the keycap's well (19.8 mm) are a 45° slope and
+  the well's floor, a second ledge under 1.5 mm wide. One ledge for both
+  would be too wide to print, and one long slope would touch the pressed
+  keycap.
 
 All these fits come from `Printer.clearance`.
 

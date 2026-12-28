@@ -46,7 +46,6 @@ from boresight_case.vendor import (
     ESP32_SD_HALF_W,
     ESP32_SD_LEN,
     ESP32_W,
-    KEYCAP,
     MX_BELOW,
     MX_CUTOUT,
     MX_PINS,
@@ -443,34 +442,31 @@ def side_pockets(fit: Fit) -> Part:
 
 def side_wells(fit: Fit) -> Part:
     """In the left half, from the outside in: the well the keycap travels
-    in, a 45-degree step down to the plate, and the 14 mm cut-out through it."""
+    in, its floor, a 45-degree slope down to the plate, and the 14 mm cut-out
+    through it."""
     from build123d import Rectangle, loft
 
-    c = fit.clearance
-    w = KEYCAP[0] / 2 + min(c, 0.35)  # wider, the plate's ledge would sag
-    step = L.SIDE_WELL_Y - L.SIDE_PLATE_Y  # 45 degrees: as wide as it is deep
+    w = L.SIDE_WELL_HALF
     h = MX_CUTOUT / 2
+    plate, floor = L.SIDE_PLATE_Y, L.SIDE_WELL_Y
+    wide = floor + L.SIDE_FLOOR_SLOPE  # from here out, the well's full width
     parts = []
     for x, z in L.BUTTONS.values():
-        well_y = L.SIDE_WELL_Y
-        parts.append(box(x - w, x + w, well_y - 0.01, L.HALF_W + 1.0, z - w, z + w))
 
         def square(y: float, half: float, x=x, z=z):
             return Plane(
                 origin=(x, y, z), x_dir=(1, 0, 0), z_dir=(0, 1, 0)
             ) * Rectangle(2 * half, 2 * half)
 
-        parts.append(loft([square(L.SIDE_PLATE_Y, w - step), square(well_y, w)]))
-        parts.append(
-            box(
-                x - h,
-                x + h,
-                L.SIDE_PLATE_Y - MX_PLATE - 0.01,
-                L.SIDE_PLATE_Y + 0.01,
-                z - h,
-                z + h,
-            )
-        )
+        # The slopes, each a little into the next cut, so no faces just touch.
+        near, far = L.SIDE_LEDGE_HALF, w - L.SIDE_FLOOR_SLOPE
+        up = L.SIDE_FLOOR_STEP + 0.01
+        parts += [
+            box(x - h, x + h, plate - MX_PLATE - 0.01, plate + 0.01, z - h, z + h),
+            loft([square(plate, near), square(plate + up, near + up)]),
+            loft([square(floor, far), square(wide, w)]),
+            box(x - w, x + w, wide - 0.01, L.HALF_W + 1.0, z - w, z + w),
+        ]
     return union(parts)
 
 

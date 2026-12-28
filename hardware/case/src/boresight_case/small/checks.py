@@ -19,7 +19,6 @@ from boresight_case.small import layout as L
 from boresight_case.small.assembly import LEFT, RIGHT, SmallGun
 from boresight_case.vendor import (
     ESP32_ANTENNA,
-    KEYCAP,
     MX_TRAVEL,
     USB_CABLE_D,
 )
@@ -118,7 +117,7 @@ def shell(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
             if d < L.HALF_W - WALL:  # near the outline
                 cut = cut - whole.offset(-WALL, m3.JoinType.Round)
             if side > 0:
-                w = KEYCAP[0] / 2 + gun.printer.clearance + 0.1
+                w = L.SIDE_WELL_HALF + 0.1
                 for x, z in L.BUTTONS.values():
                     cut -= m3.CrossSection.square([2 * w, 2 * w], True).translate(
                         [x, z]
@@ -261,6 +260,46 @@ def travel(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
         if intersection_volume(sweep, closed) > C.INTERFERENCE_TOLERANCE:
             out.append(Problem("travel", (name,), "its travel runs into the body"))
     return out
+
+
+def cap_room(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
+    """Each keycap keeps room round it at rest and all the way down, and
+    under it when pressed: a print is never as open as its drawing."""
+    closed = _closed(m)
+    out = []
+    for name, d in KEYCAPS.items():
+        cap = m[name]
+        across = [i for i in range(3) if d[i] == 0]
+        moved = []
+        for k in range(9):
+            t = MX_TRAVEL * k / 8
+            for i in across:
+                for s in (1, -1):
+                    v = [t * c for c in d]
+                    v[i] += s * L.CAP_ROOM
+                    moved.append(cap.translate(v))
+        moved.append(cap.translate([(MX_TRAVEL + L.CAP_ROOM_UNDER) * c for c in d]))
+        if intersection_volume(sum(moved, m3.Manifold()), closed) > (
+            C.INTERFERENCE_TOLERANCE
+        ):
+            detail = f"has less than {L.CAP_ROOM} mm round it, or "
+            detail += f"{L.CAP_ROOM_UNDER} mm under it when pressed"
+            out.append(Problem("cap room", (name,), detail))
+    # And enough of the side is left round the wells to print and to last.
+    outer = _slab_face()
+    w = L.SIDE_WELL_HALF
+    for name, (x, z) in L.BUTTONS.items():
+        around = m3.CrossSection.square([2 * w + 2, 2 * w + 2], True)
+        if (around.translate([x, z]) - outer).area() > 0.01:
+            detail = "comes within 1 mm of the side's edge"
+            out.append(Problem("cap room", (f"button {name}",), detail))
+    return out
+
+
+def _slab_face() -> m3.CrossSection:
+    """The left side's flat outer face, inside its chamfer, uncut."""
+    solid = to_manifold(body._slab(1)).rotate([-90, 0, 0])
+    return solid.slice(-(L.HALF_W - L.DEBOSS / 100))
 
 
 def buttons(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
@@ -470,7 +509,13 @@ def everything(
     checked from its plan (`buildability.plans.small`)."""
     m = m if m is not None else meshes(gun)
     out = printing(gun) + interference(gun, m) + rattle(gun, m) + seam(gun, m)
-    out += trigger_bears(gun, m) + travel(gun, m) + buttons(gun, m) + view(gun, m)
+    out += (
+        trigger_bears(gun, m)
+        + travel(gun, m)
+        + cap_room(gun, m)
+        + buttons(gun, m)
+        + view(gun, m)
+    )
     out += antenna(gun, m) + wires_inside(gun, m) + wiring(gun) + bends(gun)
     out += cable_path(gun, m) + hand_limits(gun, m) + fasteners(gun)
     out += cable_anchor(gun, m) + shell(gun, m)

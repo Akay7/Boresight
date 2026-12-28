@@ -581,7 +581,8 @@ corners of its outline rounded to 4 mm and its grip near an oval. It is
 127 mm long, 105 mm tall and 34 mm wide (36 mm with the side keycaps),
 with a 45 mm reach to the trigger (60 to 70 mm on the modular gun). The
 spare buttons' switches lie deep inside, and their keycaps in wells in the
-side, with room for their full 4 mm of travel. Keycaps differ: measure
+side, with 0.9 mm of room on every side of a cap 18 mm wide and for its
+full 4 mm of travel. Keycaps differ: measure
 yours on its switch, from the edge the switch rests on to the cap's top.
 At 17.4 mm it stands 2.2 mm out of the side; the lowest, at 14.6 mm, sits
 0.6 mm below it and still presses. The tallest it takes is 18.4 mm.

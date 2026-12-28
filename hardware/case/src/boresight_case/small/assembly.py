@@ -213,7 +213,7 @@ def _switch_end(name: str, y: float) -> list[tuple[float, float, float]]:
 # switch's body at this height, and down its front or back through the gap
 # beside it.
 IN_Y = L.SIDE_PLATE_Y - 1.5 - 1.0
-OVER_Z = -5.0
+OVER_Z = -4.5
 
 
 def _gap_x(name: str, side: str) -> float:
@@ -238,7 +238,7 @@ def _gap(name: str, side: str) -> list[tuple[float, float, float]]:
     """Down a side switch's front or back gap, from over its body to the
     height of the groove beside it."""
     x = _gap_x(name, side)
-    return [(x, IN_Y, OVER_Z), (x, IN_Y, L.BUTTONS[name][1])]
+    return [(x, IN_Y, OVER_Z), (x, IN_Y, L.ROUTES["between"]["path"][0][1])]
 
 
 def wires(fit: Fit) -> list[Wire]:

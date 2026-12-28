@@ -272,10 +272,16 @@ No metal part SHALL be within 10 mm of the ESP32-CAM's antenna:
 
 ### Requirement: The trigger and buttons move freely
 Each of the three keycaps' full travel SHALL clear both halves and every
-other part.
+other part. A keycap 18 mm wide SHALL have at least 0.8 mm of room on every
+side, at rest and pressed, and at least 0.4 mm under it when pressed.
 
 #### Scenario: Full travel
 - **WHEN** each keycap is swept through its travel
+- **THEN** the sweep touches no printed part
+
+#### Scenario: Room for a real print
+- **WHEN** each keycap is swept through its travel 0.8 mm to each side, and
+  0.4 mm past its end
 - **THEN** the sweep touches no printed part
 
 ### Requirement: One command builds the small gun
