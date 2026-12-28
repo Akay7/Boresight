@@ -36,11 +36,14 @@ from boresight_case.small import layout as L
 from boresight_case.small.paths import groove, stroke
 from boresight_case.vendor import (
     ESP32_BACK,
+    ESP32_FRONT_LEN,
     ESP32_H,
     ESP32_MODULE,
     ESP32_MODULE_LEN,
     ESP32_PCB,
+    ESP32_PIN1,
     ESP32_SD,
+    ESP32_SD_HALF_W,
     ESP32_SD_LEN,
     ESP32_W,
     KEYCAP,
@@ -51,6 +54,8 @@ from boresight_case.vendor import (
     OV2640_BODY,
     OV2640_BODY_T,
     OV2640_LENS_D,
+    OV2640_RING_D,
+    OV2640_RING_L,
     USB_CABLE_D,
 )
 
@@ -183,14 +188,21 @@ def _sight(side: int) -> Part:
     return extrude(face, amount=L.HALF_W, dir=(0, side, 0)) & wedge
 
 
+def _rear_notch(side: int) -> Part:
+    """This half of the notch in the hammer's top."""
+    ys = sorted((-side * 0.01, side * L.NOTCH_W / 2))
+    x0, x1 = L.NOTCH_X
+    return box(x0, x1, *ys, L.NOTCH_Z, L.SIGHT_TOP + 1.0)
+
+
 def _slab(side: int) -> Part:
     """The outline extruded from the seam to the outer side, its bed edges
-    chamfered, and the front sight on top."""
+    chamfered, the front sight on top and the rear one cut in the hammer."""
     body = extrude(profile(), amount=L.HALF_W, dir=(0, side, 0))
     bed = body.faces().sort_by(Axis.Y)[-1 if side > 0 else 0]
     body = chamfer(bed.edges(), L.CHAMFER)
     body = body - _grip_round(side, True) - _grip_round(side, False)
-    return body + _sight(side)
+    return body - _rear_notch(side) + _sight(side)
 
 
 # -- the cuts both halves share --------------------------------------------------------
@@ -202,6 +214,43 @@ def board_location() -> Location:
     return Location(
         Plane(origin=(L.BOARD_BACK_X, 0, L.BOARD_CZ), x_dir=(1, 0, 0), z_dir=(0, 0, -1))
     )
+
+
+def _ridges(fit: Fit) -> Part:
+    """The ridges in the board's slot, along y: each rises from nothing at
+    its end by the seam, so the board slides over it."""
+    y0, y1 = L.RIDGE_Y
+    c = fit.clearance
+    parts = []
+    # Each face of the slot, and the way from it to the board.
+    for face, way in ((L.BOARD_BACK_X - c, 1), (L.BOARD_BACK_X + ESP32_PCB + c, -1)):
+        for z in L.RIDGE_Z:
+            for side in (1, -1):
+
+                def section(y, high, face=face, way=way, z=z, side=side) -> Face:
+                    wide = c + L.RIDGE_SQUEEZE
+                    corners = [
+                        (face - way * 0.02, side * y, z - wide),
+                        (face + way * high, side * y, z),
+                        (face - way * 0.02, side * y, z + wide),
+                    ]
+                    return Face(Wire.make_polygon(corners, close=True))
+
+                high = c + L.RIDGE_SQUEEZE
+                at = [(y0, 0.02), (y0 + L.RIDGE_LEAD, high), (y1 + c, high)]
+                parts.append(loft([section(*a) for a in at], ruled=True))
+    return union(parts)
+
+
+def light_windows(d: float = L.LIGHT_D) -> Part:
+    """The red status light's channel, half in each half, and the white flash
+    light's hole through the left side."""
+    (x, z), (dx, dz) = L.LIGHT_FROM, L.LIGHT_WAY
+    # From just inside the bay to well past the sight's ramp.
+    start = (x - 0.8 * dx, 0.0, z - 0.8 * dz)
+    red = cylinder(start, (dx, 0.0, dz), d / 2, 14.0)
+    fx, fz = L.FLASH_AT
+    return red + cylinder((fx, 12.0, fz), Y, d / 2, L.HALF_W - 11.0)
 
 
 def _board_pocket(fit: Fit) -> Part:
@@ -217,18 +266,31 @@ def _board_pocket(fit: Fit) -> Part:
     sd = box(
         x0,
         x0 + ESP32_PCB + ESP32_SD + c,
-        -7.0 - c,
-        7.0 + c,
+        -ESP32_SD_HALF_W - c,
+        ESP32_SD_HALF_W + c,
         top - ESP32_SD_LEN - c,
-        sd_top - 0.5 + c,
+        sd_top + c,
     )
     front = box(
         x0,
         x0 + ESP32_PCB + 2.5 + c,
         -w + 1 - c,
         w - 1 + c,
-        bottom + 1 - c,
+        top - ESP32_FRONT_LEN - c,
         top - ESP32_SD_LEN + c,
+    )
+    # The parts at the very edges: no lip there.
+    z1, z0 = (top - s for s in L.BARE_EDGE)
+    front = front + box(x0, x0 + ESP32_PCB + 2.5 + c, -w - c, w + c, z0, z1)
+    # Beside the card slot, from just above the first pin: open to the seam,
+    # so that it prints without support and the joints slide in.
+    joints = box(
+        x0,
+        x0 + ESP32_PCB + L.JOINT_ROOM,
+        -w + 1 - c,
+        w - 1 + c,
+        top - ESP32_SD_LEN,
+        top - ESP32_PIN1 + 1.5 + c,
     )
     s = OV2640_BODY / 2 + c
     cam_x = L.OV2640_BACK_X
@@ -238,9 +300,11 @@ def _board_pocket(fit: Fit) -> Part:
     fpc = box(
         x0 + ESP32_PCB, cam_x + 0.4 + c, -4.0 - c, 4.0 + c, L.LENS_Z - s - 6.5, L.LENS_Z
     )
+    # The camera sits on its body's corners, round the ring its lens is in.
+    ring_l = OV2640_BODY_T + OV2640_RING_L + 2 * c
     lens = cylinder(
         (cam_x, 0, L.LENS_Z), X, OV2640_LENS_D / 2 + c, L.NOSE_FRONT_X + 2 - cam_x
-    )
+    ) + cylinder((cam_x, 0, L.LENS_Z), X, OV2640_RING_D / 2 + c, ring_l)
     # Through the front wall only, and wider than the view, for a camera that
     # sits a little askew: the view beyond is checked, not cut.
     view = view_frustum(
@@ -266,9 +330,17 @@ def _board_pocket(fit: Fit) -> Part:
         bottom + ESP32_MODULE_LEN - 0.01,
         top - 1 + c,
     )
+    # And the small parts beside the module.
+    y = L.BACK_ROOM_Y
+    beside = box(x0 - L.BACK_ROOM, x0 + 0.01, -y, y, top - L.BACK_ROOM_TO, L.BAY[3] + 1)
     bx0, bx1, bw, bz0, bz1 = L.BAY
     bay = box(bx0, bx1 + 0.01, -bw, bw, bz0, bz1)
-    return union([slot, sd, front, camera, fpc, lens, view, module, back_parts, bay])
+    for s in (1, -1):
+        ys = sorted((s * L.STOP_Y, s * (bw + 1)))
+        bay = bay - box(x0 - L.STOP_T, x0 + 1, *ys, L.STOP_Z, bz1 + 1)
+    front_cuts = [sd, front, joints, camera, fpc, lens, view]
+    back_cuts = [module, back_parts, beside, bay]
+    return union([slot, *front_cuts, *back_cuts]) - _ridges(fit)
 
 
 def _switch_pocket(fit: Fit) -> Part:
@@ -309,12 +381,20 @@ def capacitor_pocket(fit: Fit) -> Part:
     return can + way
 
 
+def _plug_bay(side: int) -> Part:
+    """This half's room for plugs on the header, behind the wiring bay."""
+    ys = sorted((-side * 0.01, side * L.BAY[2]))
+    x1 = L.BAY[0] + 0.01
+    return box(L.PLUG_BAY_X, x1, *ys, L.PLUG_BAY_Z0, L.PLUG_BAY_TOP[side])
+
+
 def shared_cuts(fit: Fit) -> Part:
     return (
         _board_pocket(fit)
         + _switch_pocket(fit)
         + side_pockets(fit)
         + capacitor_pocket(fit)
+        + light_windows()
     )
 
 
@@ -337,10 +417,14 @@ def cable_radius(fit: Fit) -> float:
 
 def _grooves(fit: Fit) -> Part:
     parts = []
-    for route in L.ROUTES.values():
+    for name, route in L.ROUTES.items():
+        if name == "between":
+            continue  # all of it is a recess in the right half
         r = wire_radius(route["wires"]) + fit.clearance
         parts.append(groove(route["path"], r, L.MIN_BEND))
-    parts.append(groove(L.CABLE_PATH, cable_radius(fit), L.CABLE_BEND))
+    parts.append(
+        groove(L.CABLE_PATH, cable_radius(fit), L.CABLE_BEND, L.CABLE_GROOVE_PAST)
+    )
     return union(parts)
 
 
@@ -359,14 +443,12 @@ def side_pockets(fit: Fit) -> Part:
 
 def side_wells(fit: Fit) -> Part:
     """In the left half, from the outside in: the well the keycap travels
-    in, a 45-degree step down to the hole the housing stands in, and the
-    14 mm cut-out through the plate."""
+    in, a 45-degree step down to the plate, and the 14 mm cut-out through it."""
     from build123d import Rectangle, loft
 
     c = fit.clearance
-    r = 7.8 + c
-    w = KEYCAP[0] / 2 + c
-    step = w - r  # 45 degrees: as deep as it is wide
+    w = KEYCAP[0] / 2 + min(c, 0.35)  # wider, the plate's ledge would sag
+    step = L.SIDE_WELL_Y - L.SIDE_PLATE_Y  # 45 degrees: as wide as it is deep
     h = MX_CUTOUT / 2
     parts = []
     for x, z in L.BUTTONS.values():
@@ -378,10 +460,7 @@ def side_wells(fit: Fit) -> Part:
                 origin=(x, y, z), x_dir=(1, 0, 0), z_dir=(0, 1, 0)
             ) * Rectangle(2 * half, 2 * half)
 
-        parts.append(loft([square(well_y - step, r), square(well_y, w)]))
-        parts.append(
-            box(x - r, x + r, L.SIDE_PLATE_Y, well_y - step + 0.01, z - r, z + r)
-        )
+        parts.append(loft([square(L.SIDE_PLATE_Y, w - step), square(well_y, w)]))
         parts.append(
             box(
                 x - h,
@@ -402,6 +481,8 @@ def _mouths(fit: Fit) -> Part:
     for x0, x1, name in L.MOUTHS:
         r = wire_radius(L.ROUTES[name]["wires"]) + fit.clearance
         parts.append(box(x0, x1, -L.MOUTH_DEPTH, 0.01, z - r, z + r))
+    x0, x1, z0, z1 = L.GND3_MOUTH
+    parts.append(box(x0, x1, -L.GND3_DEPTH, 0.01, z0, z1))
     return union(parts)
 
 
@@ -467,13 +548,14 @@ def halves(fit: Fit | None = None) -> tuple[Part, Part]:
     left = (
         _slab(1)
         - shared
+        - _plug_bay(1)
         - _grooves(fit)
         - side_wells(fit)
         - glue_wells()
         - _peg_holes(fit)
         - _deboss(1)
     )
-    right = _slab(-1) - shared - _mouths(fit) - _deboss(-1)
+    right = _slab(-1) - shared - _plug_bay(-1) - _mouths(fit) - _deboss(-1)
     right = right + _pegs(fit)
     return left, right
 

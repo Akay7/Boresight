@@ -114,7 +114,7 @@ matches = [{ check = "held", parts = ["button-plunger"] }]
 
 [[fault]]
 id = "esp32-cam-path"
-what = "The ESP32-CAM has no straight way into the nose: it goes in only tilted, if at all."
+what = "The ESP32-CAM has no straight way into the nose: it goes in lengthwise and turns upright inside, which this check does not try."
 guns = ["modular esp32-cam_*"]
 matches = [
     { check = "motion", parts = ["ESP32-CAM", "nose-esp32-cam"] },

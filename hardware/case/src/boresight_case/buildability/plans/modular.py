@@ -165,6 +165,11 @@ def _held(cfg: Config, a: Assembly, parts: dict[str, m3.Manifold]) -> tuple[Held
     if cfg.mechanism == "button":
         # Its spring pushes it forward: something must stop it at once.
         out.append(Held("button-plunger", "button-plunger", ((1.5, 0.0, 0.0),)))
+    if cfg.board == "esp32-cam":
+        # Loose, either one lets the aim wander.
+        out.append(Held("ESP32-CAM", "ESP32-CAM", ((0, 0.6, 0), (0, -0.6, 0))))
+        ways = ((0, 0.6, 0), (0, -0.6, 0), (0, 0, 0.6), (0, 0, -0.6), (0.6, 0, 0))
+        out.append(Held("camera", "camera", ways))
     if cfg.board == "pi-zero-2w":
         dx = (cfg.barrels - 1) * G.BARREL_LEN
         x0, x1 = kits.CLAMP_X
@@ -247,11 +252,12 @@ def _uses(cfg: Config) -> tuple[Use, ...]:
     """What the camera and the charger's plug need."""
     dx = (cfg.barrels - 1) * G.BARREL_LEN
     x, y, z = kits.lens_centre(cfg.camera)
+    esp32 = cfg.board == "esp32-cam"
     out = [
         Use(
             "the camera's view",
             use.view(cfg.camera, (x + dx, y, z)),
-            FOV_MARGIN_DEG - 0.5,
+            (kits.NOSE_VIEW_SPARE_DEG if esp32 else FOV_MARGIN_DEG) - 1.0,
             20.0,
             "degrees to spare each way",
             ("camera",),
@@ -471,9 +477,13 @@ class _Builder:
         cfg = self.cfg
         ring = [f"skin-{cfg.style}-muzzle"] if self.covers else []
         self.step(
-            """Nose, 1. Tilt the ESP32-CAM, its camera folded over its card
-            slot, into the nose from behind until it stands against its stops,
-            antenna down. It goes in before the debug board, or not at all.""",
+            """Nose, 1. Put no memory card in the ESP32-CAM. Stick the 1 mm foam on
+            its card slot and fold the camera flat over it. Hold the board
+            lengthwise, its camera end first and the lens toward the gun's right
+            side, and push it into the nose from behind. Once the camera end is past
+            the narrow part, turn the board upright, the lens forward and the
+            antenna down, and press it between its guides against its stops. It goes
+            in before the debug board, or not at all.""",
             Place(("nose-esp32-cam",), into="nose"),
             Place(("ESP32-CAM", "camera"), _out((-70.0, 0.0, 0.0)), "nose"),
         )

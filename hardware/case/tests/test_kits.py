@@ -7,6 +7,7 @@ from boresight_case import checks
 from boresight_case import layout as L
 from boresight_case.config import Config
 from boresight_case.geom import box
+from boresight_case.interfaces import Fit
 from boresight_case.joints import barrel_port
 from boresight_case.mesh import intersection_volume, to_manifold
 from boresight_case.parts import kits
@@ -118,7 +119,56 @@ def test_the_pi_and_its_heatsink_face_the_vents():
     assert vents.min.X <= heatsink.min.X and heatsink.max.X <= vents.max.X
 
 
+def test_the_camera_modules_holes_are_the_official_drawings():
+    """Both have a pair beside the lens and one 12.5 mm from it, on the side
+    away from the connector."""
+    from boresight_case.vendor import PICAM_BOARD, PICAM_HOLES
+
+    assert {y for y, _ in PICAM_HOLES} == {-10.5, 10.5}
+    beside, above = sorted({z for _, z in PICAM_HOLES})
+    assert beside == pytest.approx(0, abs=0.3)
+    assert above - beside == pytest.approx(12.5, abs=0.1)
+    assert PICAM_BOARD[3] - above == pytest.approx(2.0, abs=0.1)
+
+
+@pytest.mark.parametrize("cfg", PI_CAMERAS, ids=lambda c: c.camera)
+def test_the_upper_bolt_runs_through_the_camera_modules_posts(cfg):
+    m = meshes(cfg)
+    bolt = m["barrel 1 port bolt upper"]
+    assert intersection_volume(bolt, m["camera-pi"]) < 0.01
+    assert bolt.min_gap(m["camera"], 5.0) >= 1.0
+
+
 # -- the ESP32-CAM nose ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("clearance", [0.25, 0.35])
+def test_the_nose_clears_the_boards_real_parts_and_the_camera(clearance):
+    """The camera's ring, the white light, the parts beside the module and
+    the light guide all once ran into something here."""
+    kit = kits.esp32_kit(Fit(clearance=clearance))
+    m = {p.name: to_manifold(p.shape) for p in kit.printed}
+    m |= {b.label: to_manifold(b.shape) for b in kit.bought}
+    for part in ("ESP32-CAM", "camera", "light guide"):
+        for other in ("nose-esp32-cam", "nose-sleeve"):
+            assert intersection_volume(m[part], m[other]) < 0.05, (part, other)
+    assert intersection_volume(m["light guide"], m["ESP32-CAM"]) < 0.05
+
+
+def test_the_board_and_the_camera_cannot_shift_in_the_nose():
+    m = meshes(ESP)
+    for part, moves in {
+        "ESP32-CAM": ((0, 0.6, 0), (0, -0.6, 0)),
+        "camera": ((0, 0.6, 0), (0, -0.6, 0), (0, 0, 0.6), (0, 0, -0.6)),
+    }.items():
+        for d in moves:
+            moved = m[part].translate(d)
+            assert intersection_volume(moved, m["nose-esp32-cam"]) > 0.5, (part, d)
+
+
+def test_the_view_clears_the_nose_with_a_camera_askew():
+    view = to_manifold(kits.frustum("ov2640", margin_deg=kits.NOSE_VIEW_SPARE_DEG - 1))
+    assert checks.overlapping(view, _printed(ESP), "field of view", "ov2640") == []
 
 
 def test_the_nose_holds_the_board_24_mm_ahead_of_the_muzzle_antenna_down():

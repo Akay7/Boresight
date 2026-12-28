@@ -50,6 +50,8 @@ def lines(a: Assembly) -> list[Line]:
         )
     cfg = a.config
     consumables = ["hookup-wire"]
+    if cfg.board == "esp32-cam":
+        consumables.append("camera-foam")
     if cfg.board == "pi-zero-2w":
         consumables.append("pi-ribbon")
     elif cfg.power == "usb":

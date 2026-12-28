@@ -40,6 +40,7 @@ WIRE_ENDS = {
 }
 ENCLOSED = (
     "ESP32-CAM",
+    "camera",
     "trigger switch",
     "button A",
     "button B",
@@ -94,12 +95,15 @@ OPEN = (
 
 
 def shell(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
-    """Nothing but the lens, the trigger, the cable and the side buttons
-    opens through the outside, or comes within a wall of it."""
+    """Nothing but the lens, the trigger, the cable, the side buttons and the
+    two lights' windows opens through the outside, or comes within a wall of
+    it."""
     openings = m3.CrossSection()
     for x0, x1, z0, z1 in OPEN:
         # A section cut across y shows x to the right and z upward.
         openings += m3.CrossSection.square([x1 - x0, z1 - z0]).translate([x0, z0])
+    windows = body.light_windows(L.LIGHT_D + 2 * WALL + 0.2)
+    windows = to_manifold(windows).rotate([-90, 0, 0])
     out = []
     for name, side in ((LEFT, 1), (RIGHT, -1)):
         solid = to_manifold(body._slab(side)).rotate([-90, 0, 0])
@@ -110,6 +114,7 @@ def shell(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
         for d in (*depths, L.HALF_W - WALL):
             whole = solid.slice(float(-side * d))
             cut = whole - half.slice(float(-side * d)) - openings
+            cut -= windows.slice(float(-side * d))
             if d < L.HALF_W - WALL:  # near the outline
                 cut = cut - whole.offset(-WALL, m3.JoinType.Round)
             if side > 0:
@@ -140,10 +145,12 @@ def rattle(
     out = []
     for name in ENCLOSED:
         part = m[name]
-        rest = intersection_volume(part, closed)
+        # Behind the camera is the board's card slot, with foam between.
+        held = closed + m["ESP32-CAM"] if name == "camera" else closed
+        rest = intersection_volume(part, held)
         for d in MOVES:
             moved = part.translate([by * d[0], by * d[1], by * d[2]])
-            if intersection_volume(moved, closed) < rest + 0.5:
+            if intersection_volume(moved, held) < rest + 0.5:
                 out.append(
                     Problem("rattle", (name,), f"moves {by:g} mm along {d} freely")
                 )

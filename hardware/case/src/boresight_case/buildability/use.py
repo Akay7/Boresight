@@ -84,6 +84,19 @@ def along(path: Sequence[tuple[float, float]], wall: float = 0.0) -> Callable:
     return build
 
 
+def beam(path: Sequence[Vec]) -> Callable:
+    """A beam of light `size` wide along `path`."""
+
+    def build(size: float) -> m3.Manifold:
+        balls = [_ball(p, size) for p in path]
+        pairs = zip(balls, balls[1:], strict=False)
+        return m3.Manifold.batch_boolean(
+            [m3.Manifold.batch_hull([a, b]) for a, b in pairs], m3.OpType.Add
+        )
+
+    return build
+
+
 def usb_c(at: Vec, way: Vec, turn: float = 0.0) -> Callable:
     """The largest USB-C plug's grip in a port at `at`, with `size` clear all
     round it, coming from `way`."""
@@ -95,11 +108,11 @@ def usb_c(at: Vec, way: Vec, turn: float = 0.0) -> Callable:
     return build
 
 
-def sight_line(top: float, x0: float, x1: float) -> Callable:
+def sight_line(top: float, x0: float, x1: float, width: float) -> Callable:
     """The way from an eye behind the gun, level with a front sight's `top`,
-    to `size` below it."""
-    return lambda size: m3.Manifold.cube([x1 - x0, 1.0, size]).translate(
-        [x0, -0.5, top - size]
+    to `size` below it, `width` wide."""
+    return lambda size: m3.Manifold.cube([x1 - x0, width, size]).translate(
+        [x0, -width / 2, top - size]
     )
 
 

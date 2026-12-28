@@ -7,7 +7,9 @@ import math
 from functools import cache
 from itertools import pairwise
 
+import manifold3d as m3
 import pytest
+from build123d import extrude
 
 from boresight_case.config import Printer
 from boresight_case.geom import box
@@ -17,7 +19,7 @@ from boresight_case.small import body, paths
 from boresight_case.small import checks as S
 from boresight_case.small import layout as L
 from boresight_case.small.assembly import LEFT, RIGHT, build, pin_point
-from boresight_case.vendor import ESP32_HEADER
+from boresight_case.vendor import ESP32_H, ESP32_HEADER
 
 
 @cache
@@ -96,6 +98,34 @@ def test_nothing_interferes():
 
 def test_the_board_cannot_move():
     assert [p for p in S.rattle(gun(), meshes()) if p.parts[0] == "ESP32-CAM"] == []
+
+
+def test_the_camera_cannot_move():
+    """Its hole holds it in front, and the board's card slot behind."""
+    assert [p for p in S.rattle(gun(), meshes()) if p.parts[0] == "camera"] == []
+
+
+@pytest.mark.parametrize("length", [39.8, 40.0, 40.5, 40.7])
+def test_every_length_of_board_fits_and_is_gripped(length):
+    """Boards differ by up to a millimetre, all of it at the antenna's end."""
+    assert length < ESP32_H + 2 * 0.25
+    ends = [L.BOARD_TOP_Z - z for z in L.RIDGE_Z]
+    assert 0 < min(ends) and max(ends) + 1.5 < length
+
+
+@pytest.mark.parametrize("clearance", [0.25, 0.35])
+def test_the_boards_real_parts_clear_the_halves(clearance):
+    """The reset button, the white light, the module's edge and the solder
+    joints once stood in the plastic: none of them was in the model."""
+    from boresight_case import vendor as V
+
+    m = meshes(clearance)
+    joints = m["ESP32-CAM"].bounding_box()[3] - L.BOARD_BACK_X - V.ESP32_PCB
+    assert joints >= V.ESP32_JOINT
+    for half in (LEFT, RIGHT):
+        # The ridges squeeze the board by design; nothing else touches it.
+        assert intersection_volume(m["ESP32-CAM"], m[half]) < 0.5
+        assert intersection_volume(m["camera"], m[half]) < 0.01
 
 
 def test_the_camera_sees_out():
@@ -270,6 +300,45 @@ def test_every_groove_is_open_on_the_seam_face():
     assert g.bounding_box().min.Y <= 0.0
 
 
+def test_every_channel_runs_open_into_the_room_at_its_end():
+    """The cable's once stopped 0.7 mm short of the wiring bay. The ends in
+    the side buttons' pockets are left out: there the wires dip into the
+    right half, which the buildability check follows."""
+    left = meshes()[LEFT]
+    fit = Fit.of(gun().printer)
+    ways = {
+        n: (r["path"], body.wire_radius(r["wires"]) + fit.clearance, L.MIN_BEND)
+        for n, r in L.ROUTES.items()
+        if n != "between"
+    }
+    ways["cable"] = (L.CABLE_PATH, body.cable_radius(fit), L.CABLE_BEND)
+    ends = [("upper", 0), ("lower", 0), ("lower", -1), ("gnd-3", -1), ("cable", -1)]
+    for name, end in ends:
+        path, r, bend = ways[name]
+        line = paths.sampled(paths._extend(path, 2.0), bend, 0.25)
+        line = [p for p in line if math.dist(p, path[end]) < 2.1]
+        assert len(line) > 8
+        for x, z in line:
+            ball = m3.Manifold.sphere(r - 0.1, 32).translate([x, r, z])
+            assert (ball ^ left).volume() < 0.05, (name, x, z)
+
+
+def test_the_rear_notch_frames_the_front_sight():
+    """The hammer hides the blade beside the notch, and not in it. Light shows
+    on both sides of the blade's top, for an eye 300 mm behind the notch."""
+    hammer = box(-105.0, -80.0, -20.0, 20.0, 0.0, 20.0)
+    both = (meshes()[LEFT] + meshes()[RIGHT]) ^ to_manifold(hammer)
+    top = both.bounding_box()[5]
+    assert 0.5 <= L.SIGHT_TOP - top <= 1.5
+    half = L.NOTCH_W / 2
+    through = box(-105.0, -80.0, 0.05 - half, half - 0.05, L.NOTCH_Z + 0.05, 20.0)
+    assert intersection_volume(both, to_manifold(through)) < 0.01
+    assert top - L.NOTCH_Z >= 2.5
+    away = L.SIGHT[2][1][0] - both.bounding_box()[0]  # from notch to blade
+    seen = 2 * L.SIGHT_HALF_TOP * 300.0 / (300.0 + away)
+    assert (L.NOTCH_W - seen) / 2 >= 1.0
+
+
 def test_only_the_spec_pins_are_wired_all_at_the_camera_end():
     assert S.wiring(gun()) == []
     pins = {w.pin for w in gun().wires if w.pin}
@@ -289,6 +358,42 @@ def test_the_cable_bends_gently():
     from boresight_case.vendor import USB_CABLE_D
 
     assert L.CABLE_BEND >= 2.5 * USB_CABLE_D
+
+
+@pytest.mark.parametrize("top", [14.6, 17.43, 18.4])
+def test_low_and_tall_keycaps_fit(top):
+    """Keycaps differ by 4 mm. The gun is laid out for a measured one."""
+    from boresight_case.vendor import KEYCAP_TOP, MX_TRAVEL
+
+    more = top - KEYCAP_TOP
+    proud = L.SIDE_PROUD + more
+    assert -1.0 <= proud <= L.BUTTON_PROUD[1]
+    assert L.SIDE_KEYCAP_Y - MX_TRAVEL > L.SIDE_WELL_Y  # its whole travel
+    # Pressed, its skirt stops 1 to 2 mm from the plate, by hand on a switch.
+    assert L.SIDE_WELL_Y - L.SIDE_PLATE_Y < 1.0
+    reach = L.KEYCAP_FACE_X + more - L.grip_back_x(L.KEY_Z)
+    assert L.REACH[0] <= reach <= L.REACH[1]
+    # From the cap's face to the guard ahead of it.
+    guard = to_manifold(box(L.KEYCAP_FACE_X, 0, -1, 1, L.KEY_Z - 1, L.KEY_Z + 1))
+    ahead = (guard ^ (meshes()[LEFT] + meshes()[RIGHT])).bounding_box()[0]
+    assert ahead - (L.KEYCAP_FACE_X + more) >= 17.0
+
+
+def test_the_side_switches_are_wholly_inside():
+    for name in L.BUTTONS:
+        y = meshes()[f"button {name}"].bounding_box()
+        assert y[4] < L.HALF_W - 1.0
+        assert L.HALF_W + y[1] >= 5.0  # wall and solder room to the right side
+
+
+def test_a_corner_may_use_what_its_neighbour_leaves():
+    """Two square corners share 20 mm: 10 mm bends fit, 11 mm ones do not. A
+    slight bend beside it leaves a corner more."""
+    square = [(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (80.0, 20.0)]
+    assert paths.length(square, 10.0) < 100.0
+    with pytest.raises(ValueError, match="too tight"):
+        paths.segments(square, 11.0)
+    paths.segments([(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (42.0, 40.0)], 15.0)
 
 
 def test_the_cable_enters_the_grips_bottom_and_turns_back_on_itself():
@@ -375,6 +480,75 @@ def test_the_capacitors_pocket_leaves_walls_round_it():
         groove = to_manifold(paths.groove(path, r, L.MIN_BEND))
         assert pocket.min_gap(groove, 5.0) >= 1.2
         assert -pocket.bounding_box()[5] >= 2.0  # the top strap is at z = 0
+
+
+def test_the_slots_ridges_grip_the_board_on_both_faces():
+    for clearance in (0.25, 0.35):
+        m = meshes(clearance)
+        board = m["ESP32-CAM"]
+        for half in (LEFT, RIGHT):
+            at_rest = intersection_volume(board, m[half])
+            assert 0.0 < at_rest < 0.5
+            for by in (0.15, -0.15):  # less than the clearance
+                moved = board.translate([by, 0, 0])
+                assert intersection_volume(moved, m[half]) > at_rest + 0.05
+
+
+def test_solid_stops_stand_behind_the_boards_upper_corners():
+    for half, side in ((LEFT, 1), (RIGHT, -1)):
+        y0, y1 = sorted((side * (L.STOP_Y + 0.2), side * 12.8))
+        back = L.BOARD_BACK_X - 0.36
+        stop = to_manifold(box(-2.9, back, y0, y1, L.STOP_Z + 0.1, L.BOARD_TOP_Z))
+        assert intersection_volume(stop, meshes()[half]) > 0.98 * stop.volume()
+    # Clear of the header's plastic, wherever the maker put its first pin.
+    assert L.STOP_Z > L.BOARD_TOP_Z - 3.8 + 1.27 + 0.3
+
+
+def test_the_white_lights_window_is_level_with_it():
+    """It was once 5 mm too low, on an estimate of the light's place."""
+    from boresight_case.vendor import ESP32_FLASH_LED
+
+    x, z = L.FLASH_AT
+    for length in (40.0, 40.5):  # it is placed from the board's other end
+        bottom = L.BOARD_TOP_Z - length
+        # By hand on a board: about 10. In published drawings: 9.5 to 10.4.
+        assert z - bottom == pytest.approx(10.0, abs=0.75)
+    through = to_manifold(box(x - 0.8, x + 0.8, 12.9, 17.0, z - 1, z + 1))
+    assert intersection_volume(through, meshes()[LEFT]) == 0.0
+    assert ESP32_FLASH_LED[1] < 0  # the 3V3 side: the gun's left
+
+
+def test_the_plug_bay_leaves_walls_to_the_capacitor_and_the_trigger():
+    for clearance in (0.25, 0.35):
+        pocket = to_manifold(body.capacitor_pocket(Fit(clearance=clearance)))
+        left = to_manifold(body._plug_bay(1))
+        # The part of the pocket behind the bay's leg way: the can's own.
+        assert (pocket ^ to_manifold(box(-40, 0, 0.5, 20, -20, 0))).min_gap(
+            left, 5.0
+        ) >= 1.2
+    hole = to_manifold(box(-60, 0, -20, 20, -60, 0)) - to_manifold(
+        extrude(body.profile(), amount=20, dir=(0, 1, 0))
+    )
+    hole = hole ^ to_manifold(box(-49, -17, 1, 19, -50, -20))
+    assert left.min_gap(hole, 5.0) >= 1.2
+
+
+def test_the_readme_gives_plugged_wires_enough_length():
+    from pathlib import Path
+
+    from boresight_case.vendor import DUPONT_BEND, DUPONT_LEN, ESP32_HEADER_PLASTIC
+
+    text = (Path(__file__).parents[1] / "README.md").read_text()
+    assert "15 mm longer than its cut length" in " ".join(text.split())
+    back = -ESP32_HEADER_PLASTIC - DUPONT_LEN - DUPONT_BEND / 2
+    for wire in (w for w in gun().wires if w.name in ("trigger", "button A", "GND 1")):
+        route = "lower" if wire.name == "trigger" else "upper"
+        x, z = L.ROUTES[route]["path"][0]
+        tip = pin_point(*L.PINS[wire.name])
+        start = (x, 1.05, z)
+        soldered = math.dist(start, tip)
+        plugged = DUPONT_LEN + DUPONT_BEND + math.dist((back, *tip[1:]), start)
+        assert plugged - soldered <= 15.0 + wire.slack / 2, wire.name
 
 
 def test_the_steps_say_which_way_round_the_capacitor_goes():

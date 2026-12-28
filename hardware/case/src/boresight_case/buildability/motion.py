@@ -362,6 +362,8 @@ def _left_behind(
     if what in going or what not in subject.parts:
         return ""
     other = _box(subject.parts[what].rotate(turn))
-    if other[2] >= level:
-        return ""  # all of it is on the side the part comes from
+    if other[2] >= level - 0.3:
+        # All of it is on the side the part comes from, but for the round of a
+        # wire or a cable that just reaches this level.
+        return ""
     return "" if _fits(other[3:] - other[:3], hole) else what

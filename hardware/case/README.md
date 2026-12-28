@@ -52,7 +52,8 @@ what each use needs:
 - a 20 mm thumb on each side button, pressing only that one;
 - the USB cable's way through the small gun, and a plug in the 18650
   drawer's port;
-- the small gun's front sight, seen over its back by a level eye.
+- the small gun's front sight, seen through the notch in its hammer;
+- the way out for the light of the small gun's red and white LEDs.
 
 `check --small my-printer.toml` checks the small gun at your printer's
 clearance. What it cannot judge is on the checklist in [REVIEW.md](REVIEW.md).
@@ -164,9 +165,13 @@ known fault stops you.
    the board in from the rear, 7 to 8 mm further in than its place, push it
    onto the plate, and fit its two M2.5 screws.
 6. Slide the left-hand spacer into the left rails from the front.
-7. Nose, 1. Tilt the ESP32-CAM, its camera folded over its card slot, into
-   the nose from behind until it stands against its stops, antenna down. It
-   goes in before the debug board, or not at all.
+7. Nose, 1. Put no memory card in the ESP32-CAM. Stick the 1 mm foam on
+   its card slot and fold the camera flat over it. Hold the board
+   lengthwise, its camera end first and the lens toward the gun's right
+   side, and push it into the nose from behind. Once the camera end is
+   past the narrow part, turn the board upright, the lens forward and
+   the antenna down, and press it between its guides against its stops.
+   It goes in before the debug board, or not at all.
 8. Nose, 2. Solder the socket, the BOOT button and the debug lead to the
    debug board, and the capacitor under it. Fit the board under the nose's
    top with its M2.5 screw. Push the debug plug onto header row -1, pins 3
@@ -259,17 +264,18 @@ The board rides in the nose, 24 mm ahead of the muzzle port, camera
 forward and **antenna down**. As the datasheet shows it, the camera folds
 over the micro-SD slot at the board's 5V/3V3 end, which is up, about 10 mm
 above the bore; the ESP32-S module and its PCB antenna are on the board's
-back, at the other end. The nose's tenon fills the
-muzzle port; a retainer sleeve inside the tenon, crossed by the port's two
-bolts, presses the board against stops in front. Nothing metal comes within
-10 mm of its antenna: the nearest bolt is about 30 mm away.
+back, at the other end. The nose's tenon fills the muzzle port; a retainer
+sleeve inside the tenon, crossed by the port's two bolts, presses the
+board against stops in front. Nothing metal comes within 10 mm of its
+antenna: the nearest bolt is about 30 mm away. The camera's opening fits
+the lens the board is sold with (66 degrees), not a wide-angle one.
 
 | Connection | Pin | Notes |
 | --- | --- | --- |
 | Trigger | GPIO13 and GND | Through the hub; the board's plug is a Dupont 1x6 on header row +1, pins 1-6 |
 | Power | 5V and GND | From the hub's regulator, on the same plug; the 470-1000 uF capacitor sits under the debug board, but no wire brings it 5V yet |
 | Feedback | GPIO12, or GPIO14 (SDA) and GPIO15 (SCL) | On the same plug |
-| Status LED | GPIO33 (on the board) | A 12 mm piece of clear 1.75 mm filament, the light guide, carries its glow up through a window in the nose's top |
+| Status LED | GPIO33 (on the board) | A 20 mm piece of clear 1.75 mm filament, the light guide, its lower end cut at 45 degrees and the cut turned to the board, carries its glow up through a window in the nose's top |
 
 These are the firmware's defaults (`firmware/boresight-cam`): no setting
 needs changing.
@@ -279,20 +285,22 @@ pins 3-8 (IO0, GND, VCC, U0R, U0T, GND), goes to the debug board under the
 nose's top. Its 6-pin socket opens on the nose's top in the common FTDI
 order: GND, nc, nc, RX (U0R), TX (U0T), nc. A 3.3 V USB-serial adapter
 plugs straight in. VCC is left unconnected: it is an output, and the gun
-powers the board. To flash, hold the BOOT button (IO0 to GND), beside the
-socket, while switching the gun on, then flash through the socket. To read
-the log, just plug in.
+powers the board. So is pin 8, the one beside U0T: many boards print GND
+there, but on some it is the reset. To flash, hold the BOOT button (IO0 to
+GND), beside the socket, while switching the gun on, then flash through
+the socket. To read the log, just plug in.
 
 ### Raspberry Pi Zero 2 W
 
-A Camera Module 2 or 3 sits on four standoffs on the camera module in the
-muzzle port; both use the same module. The Pi rides on its sled on the last
-barrel's left rails, right behind it, ports facing down onto the window in
-the barrel's floor, joined to the camera by a 38 mm Pi Zero camera ribbon.
-The sled's front lug holds the camera board on its standoffs, and the
-retainer's four posts, from the right rails, hold the Pi on its pegs. A
-14 x 14 x 6 mm heatsink on the processor faces the vent in the barrel's
-right wall.
+A Camera Module 2 or 3 sits on four pegs on the camera module in the
+muzzle port, its ribbon's connector down. The muzzle's upper bolt runs
+through the posts of the upper two; both use the same module. The Pi rides
+on its sled on the last barrel's left rails, right behind it, ports facing
+down onto the window in the barrel's floor, joined to the camera by a 38
+mm Pi Zero camera ribbon. The sled's front lug holds the camera board on
+its standoffs, and the retainer's four posts, from the right rails, hold
+the Pi on its pegs. A 14 x 14 x 6 mm heatsink on the processor faces the
+vent in the barrel's right wall.
 
 | Connection | Header pin | Notes |
 | --- | --- | --- |
@@ -370,7 +378,7 @@ battery, trigger and feedback leads are at most 60 mm.
 | feedback lead | the feedback carrier | JST-XH 4 | see Feedback |
 | buttons lead | the button panel | JST-XH 3 | GPIO4 (Start, pin 7), GPIO10 (Select, pin 19), GND |
 | board lead | the ESP32-CAM, header row +1 pins 1-6 | JST-XH 6 | 5V, GND, IO12, IO13, IO15, IO14 |
-| debug lead | the ESP32-CAM, header row -1 pins 3-8 | (the debug board) | IO0 to BOOT, GND, VCC not connected, U0R to RX, U0T to TX, GND |
+| debug lead | the ESP32-CAM, header row -1 pins 3-8 | (the debug board) | IO0 to BOOT, GND, VCC not connected, U0R to RX, U0T to TX, pin 8 not connected |
 | Pi signal lead | the Pi's header, odd pins 1-19 | JST-XH 10 | pin 1 3V3, 3 SDA, 5 SCL, 7 GPIO4, 9 GND, 11 GPIO17, 13 GPIO27, 15 GPIO22, 17 3V3, 19 GPIO10 |
 | Pi power lead | the Pi's PWR port | JST-XH 2 | 5V and GND |
 
@@ -543,11 +551,11 @@ for every gun and board, under 10 g:
 The other pieces are checks:
 
 - **Your board.** The ESP32-CAM drops through its frame, and its camera
-  through the hole beside it. The Pi Zero 2 W drops onto all four pegs of
-  its frame and lies flat. If yours does not go in, set a larger
+  through the hole beside it. The Pi Zero 2 W drops onto all four pegs
+  of its frame and lies flat. If yours does not go in, set a larger
   `clearance`. Without the frames, measure: at the default clearance the
-  ESP32-CAM may be up to 27.4 x 40.9 mm and its camera's body 8.9 mm
-  square.
+  ESP32-CAM may be up to 27.8 x 40.9 mm and its camera's body 8.9 mm
+  square, with a ring round the lens up to 8.5 mm across.
 - **The switch.** An MX switch snaps into the 14 mm hole. If it is tight,
   file the gun's holes: `clearance` does not change them.
 - **The nut pockets**, for the modular gun: the one that grips an M3 nut
@@ -568,12 +576,15 @@ a USB cable for power out of the bottom of the grip, with a capacitor
 behind the board that carries it through the radio's bursts. No battery,
 hub, power switch, plug or screw. It is two halves glued together, in the
 Drifter look: a wild west revolver with a fluted cylinder, a front sight,
-a claw hammer and alien veins, the outside corners of its outline rounded to 4 mm and
-its grip near an oval. It
-is 127 mm long, 105 mm tall and 34 mm wide, with a 46 mm reach to the
-trigger (60 to 70 mm on the modular gun). The spare buttons sit in wells in the side:
-with a keycap 8 mm tall, 0.9 mm of it stands out, and it takes its full
-4 mm of travel.
+a claw hammer with the rear sight's notch, and alien veins, the outside
+corners of its outline rounded to 4 mm and its grip near an oval. It is
+127 mm long, 105 mm tall and 34 mm wide (36 mm with the side keycaps),
+with a 45 mm reach to the trigger (60 to 70 mm on the modular gun). The
+spare buttons' switches lie deep inside, and their keycaps in wells in the
+side, with room for their full 4 mm of travel. Keycaps differ: measure
+yours on its switch, from the edge the switch rests on to the cap's top.
+At 17.4 mm it stands 2.2 mm out of the side; the lowest, at 14.6 mm, sits
+0.6 mm below it and still presses. The tallest it takes is 18.4 mm.
 
     uv run boresight-case build-small --out dist
     uv run boresight-case build-small my-printer.toml --out dist   # only [printer] is read
@@ -596,7 +607,8 @@ filament wears out a brass nozzle and wood-fill can clog a 0.4 mm one:
 use a hardened nozzle, of the size the wood-fill's maker asks for. Keep
 a PLA gun out of hot cars and direct sun.
 
-**Wiring.** Every wire is soldered, with no plugs:
+**Wiring.** The steps below solder every wire. To try things out first,
+see "Plugs instead of solder at the board" below. The connections:
 
 - the trigger switch between IO13 and GND: IO13 is the firmware's trigger pin;
 - the spare buttons between IO14 and GND and between IO15 and GND;
@@ -620,9 +632,10 @@ adapter you need.
    its 14 mm cut-out. If it is tight, file the cut-out: the clearance
    setting does not change it. The ESP32-CAM should drop through its
    frame, and the camera's square body (8.5 mm) through the hole beside
-   it: the gun's pockets are the same size. Measure the cable (at most 4
-   mm thick). Then print both halves, and clean off anything that sags in
-   the two side wells, whose inner ledges print over air.
+   it: the gun's pockets are the same size. Measure the cable (at most
+   4.5 mm thick) and the capacitor (at most 8 mm across and 15 mm long).
+   Then print both halves, and clean off anything that sags in the two
+   side wells, whose inner ledges print over air.
 2. Flash the ESP32-CAM before anything is soldered to it: "Configure and
    flash" in the project's main README has the wiring. The USB-serial
    adapter needs 3.3 V signals, and 5 V for the board's 5V pin: on an
@@ -641,25 +654,29 @@ adapter you need.
    and strip 40 mm of its jacket. Cut the braid and every core but red
    and black back to the jacket. Hold the bare ends apart, plug it in,
    and check with a multimeter that red is +5 V against black: colours
-   can be wrong, so go by the meter. Unplug it. Cut the wires to the lengths in the wiring table. Solder
-   the header ends of the trigger, button A, button B and GND 1 wires,
-   with GND 1 on the GND beside IO0; the cable's red core to 5V and its
-   black core to the GND beside 5V; and the trigger switch's two wires
-   (trigger and GND 3). Leave the GND beside U0T alone: on some boards
-   it is the reset. Solder on the side of each pin, not over its tip.
-   Then solder the capacitor's legs to the same two pins as the cable,
-   the leg beside its stripe to GND and the other to 5V, each inside a
-   piece of the wire's insulation. The wrong way round, it can burst.
-5. Lay the board into the left half with its antenna down and its camera
-   folded flat over the card slot, the lens forward. Lay in the trigger
-   switch, its pins up, with its keycap, then the cable, and each wire
-   in its groove; GND 2 goes between the two side switches. Prop the
-   half so that it does not rock on the keycaps. The capacitor goes into
-   the round pocket behind the board; wrap a thinner one in tape until
-   it does not rattle. Fill the two wells round the cable in the grip
-   with hot glue, level with the seam: that is what holds the cable
-   against a pull. Use a low-temperature glue gun, let the glue cool,
-   and trim it flush.
+   can be wrong, so go by the meter. Unplug it. Cut the wires to the
+   lengths in the wiring table. Solder the header ends of the trigger,
+   button A, button B and GND 1 wires, with GND 1 on the GND beside IO0;
+   the cable's red core to 5V and its black core to the GND beside 5V;
+   and the trigger switch's two wires (trigger and GND 3). Leave the GND
+   beside U0T alone: on some boards it is the reset. Solder on the side
+   of each pin, not over its tip. Then solder the capacitor's legs to
+   the same two pins as the cable, the leg beside its stripe to GND and
+   the other to 5V, each inside a piece of the wire's insulation. The
+   wrong way round, it can burst.
+5. Put no memory card in the board: it would stick out into the plastic.
+   Stick the 1 mm foam on the card slot and fold the camera flat over
+   it, the lens forward. Lay the board into the left half with its
+   antenna down, evenly; the ring round the lens goes into its hole in
+   the nose. Lay in the trigger switch, its pins up, with its keycap,
+   then the cable, and each wire in its groove; GND 2 goes between the
+   two side switches. Prop the half so that it does not rock on the
+   keycaps. The capacitor goes into the round pocket behind the board;
+   wrap a thinner one in tape until it does not rattle. Wrap a cable
+   thinner than 4 mm in tape where it crosses the two wells in the grip.
+   Fill the wells with hot glue, level with the seam: that is what holds
+   the cable against a pull. Use a low-temperature glue gun, let the
+   glue cool, and trim it flush.
 6. Solder the loose ends to the side switches' pins, which stand up out
    of the open half. Button A: its own wire on one pin, GND 1 and GND 2
    on the other. Button B: its own wire on one pin, GND 2 and GND 3 on
@@ -682,6 +699,50 @@ adapter you need.
    from the wire and cable grooves. Close them on the pegs and clamp or
    tape them for as long as the glue's packet says. Tape round the grip
    gives small hands a better hold.
+
+**Plugs instead of solder at the board.** For experiments, female Dupont
+jumper wires (2.54 mm, one pin each, plugs up to 14.5 mm long) fit on the
+six header pins the gun uses, so the board comes out again. The other
+ends are still soldered. What changes in the steps:
+
+- **The four button wires** (trigger, button A, button B and GND 1): cut
+  the far plug off a jumper. Measure from the front edge of the plug that
+  is left, and make each wire 15 mm longer than its cut length in the
+  wiring table: it leaves the plug at the back and turns round.
+- **Power and the capacitor:** cut two more jumpers 40 mm behind the
+  plug. Solder one to the cable's red core and the capacitor's 5V leg
+  together, and the other to the black core and the leg beside the
+  stripe. Cover both joints with heat-shrink or tape, and lay them in
+  the space behind the board, between the two rows of pins.
+- **Before power:** check each plug against the wiring table. 5V and GND
+  are side by side, and swapped they can destroy the board and burst the
+  capacitor. Then do step 7.
+- **While testing,** hold the halves with tape or rubber bands and skip
+  the glue. Before you glue the gun shut, solder the wires or put a dab
+  of hot glue on every plug: one that works loose inside cannot be
+  reached.
+
+**The camera** is held by its hole and the foam behind it. The opening
+fits the lens the board is sold with (66 degrees); a wide-angle one would
+see the nose.
+
+**What holds the board.** Its edges stand in a slot, with small ridges that
+squeeze it, and solid stops behind its two upper corners take the pull when
+you unplug a wire. Slide it in from the open side, evenly. If it is too
+tight, shave the ridges with a knife; if it is loose, a strip of tape along
+its edge takes up the play.
+
+**The board's two lights.** Each has a window 3.2 mm across. A drop of hot
+glue, or a piece of clear filament glued in, spreads the light and keeps
+dirt out.
+
+- **Red, in the ramp behind the front sight:** the state of the gun. The
+  table under "Watching a camera that has no screen" in the project's main
+  README says what each pattern means.
+- **White, low on the left side near the nose:** the bright flash light on
+  GPIO4, for experiments. Today's firmware keeps it off, since its light can
+  reach the camera. If you use it, make it dim and brief: at full power it
+  is too bright to look at and warms the board.
 
 **Good to know:**
 

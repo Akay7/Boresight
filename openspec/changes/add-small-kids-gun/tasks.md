@@ -143,6 +143,43 @@
 
 - [x] 10.1 Put the ESP32-CAM's first pin 4.7 mm from its 5V end, as the datasheet's drawing has it (3.8 to 5.3 mm in six published footprints), not 1.35 mm. Deepen the wiring bay for the header and bring the capacitor nearer the pins. Verify a test of the pins' place, and that every gun's checks pass.
 
+## 11. The rear sight, and the cable's channel open to the end
+
+- [x] 11.1 Cut a notch in the hammer's top as the rear sight. Verify a test of its size and the light beside the blade, that `check --small` finds at least 3 mm of the front sight in it, and that both halves still print without support.
+- [x] 11.2 Run the cable's groove on into the wiring bay: it stopped 0.7 mm short, with plastic across it. Verify a test that every channel is open into the room at its end, and a planted fault for the web.
+
+## 12. Room for the header's solder
+
+- [x] 12.1 Open the board's pocket 2 mm deep in front of the header's first five pins, beside the card slot: there was 0.2 mm, and the solder joints stand about 1.5 mm out of the camera side. Verify that the `room` check covers those joints, with a planted fault, and that both halves still print without support.
+
+## 13. Room for plugs at the board, for experiments
+
+- [x] 13.1 Deepen the space behind the board from 14 to 21 mm behind the six header pins the gun uses, so that a Dupont plug and its wire's bend fit on each. Verify that the `room` check covers each plug, with a planted fault, that the capacitor still cannot move, that at least 1.2 mm of wall is left round the new space, and that both halves still print without support.
+- [x] 13.2 Tell in the README how to wire the gun with plugs. Verify a test that the extra wire length it gives is enough.
+
+## 14. The board held still, and its lights in sight
+
+- [x] 14.1 Put solid stops behind the board's two upper corners and ridges in its slot that squeeze it by 0.05 mm on each face. Verify a test that it is gripped in the open left half and in the closed gun, and that both halves still print without support.
+- [x] 14.2 Cut a window for the red status light in the ramp behind the front sight, and one for the white flash light in the left side. Verify that `check --small` finds a clear way for each light, with a planted fault for each.
+
+## 15. The real board's parts, not a plain slab
+
+- [x] 15.1 Put the parts that stand out of the real ESP32-CAM, its camera and the MX switch into the models, from published drawings and photos. Verify that the old halves then fail, in 16 places.
+- [x] 15.2 Give each of them room: the lens's ring, the reset button, the white light, the card slot, the parts beside the module, 2.4 mm solder joints, a cable up to 4.5 mm and a capacitor up to 8 x 15 mm. Verify that `check --small` passes at 0.25 and 0.35 mm clearance, and that boards 39.8 to 40.7 mm long are gripped.
+- [x] 15.3 Hold the camera with 1 mm of foam on the card slot, and tell the builder to leave the memory card out. Verify the check that nothing rattles covers the camera.
+
+## 16. The same faults in the modular gun
+
+- [x] 16.1 Clear the ESP32-CAM's parts, the lens's ring and the light guide in the nose, guide the board sideways, open the view to 14 degrees to spare, and free the debug plug's pin 8, the reset on some boards. Verify tests for each, and that no gun has a new problem.
+- [x] 16.2 Correct the way the board goes into the nose. Verify that a free search finds that way in, with the camera on.
+- [x] 16.3 Deepen the trigger housing by 1 mm for the solder on the switch's pins.
+- [x] 16.4 Put the Pi cameras' holes, board and heights, the Pi's antenna and its processor where the official drawings have them. Verify that the camera module's posts clear the upper bolt, and that both cameras see out.
+
+## 17. The parts as measured by hand
+
+- [x] 17.1 Take the measured sizes into the models: a board 27.3 mm wide, and a keycap whose top is 17.43 mm above the plate. Verify that both guns pass with a board up to 27.4 mm wide.
+- [x] 17.2 Sink the side switches to the seam and the trigger switch 3.6 mm deeper, so that only the keycaps show, with wells for a skirt that comes to 1 mm from the plate when pressed. Verify that the finger's 17 mm of room is kept, and that keycaps from 14.6 to 18.4 mm fit.
+
 ## Workflow follow-up
 
 - A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.

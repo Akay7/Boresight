@@ -34,6 +34,16 @@ def segments(points: Sequence[Point], radius: float) -> list[tuple]:
     """The polyline with each corner replaced by a tangent arc of
     `radius`: ("line", a, b) and ("arc", a, mid, b, turn) pieces."""
     pts = list(points)
+    # How much of the straight before and after it each corner's arc takes.
+    takes = [0.0] * len(pts)
+    for i in range(1, len(pts) - 1):
+        d1, d2 = _unit(pts[i - 1], pts[i]), _unit(pts[i], pts[i + 1])
+        cos = max(-1.0, min(1.0, d1[0] * d2[0] + d1[1] * d2[1]))
+        takes[i] = radius * math.tan(math.acos(cos) / 2)
+    for i in range(1, len(pts)):
+        if takes[i - 1] + takes[i] > math.dist(pts[i - 1], pts[i]) + 1e-6:
+            p = pts[i] if takes[i] >= takes[i - 1] else pts[i - 1]
+            raise ValueError(f"the corner at {p} is too tight for a {radius} mm bend")
     out: list[tuple] = []
     start = pts[0]
     for p0, p1, p2 in zip(pts, pts[1:], pts[2:], strict=False):
@@ -43,8 +53,6 @@ def segments(points: Sequence[Point], radius: float) -> list[tuple]:
         if turn < 1e-6:
             continue
         t = radius * math.tan(turn / 2)
-        if t > min(math.dist(p0, p1), math.dist(p1, p2)) / 2 + 1e-6:
-            raise ValueError(f"the corner at {p1} is too tight for a {radius} mm bend")
         a = (p1[0] - d1[0] * t, p1[1] - d1[1] * t)
         b = (p1[0] + d2[0] * t, p1[1] + d2[1] * t)
         bis = _unit((0.0, 0.0), (d2[0] - d1[0], d2[1] - d1[1]))
@@ -173,11 +181,13 @@ def tube(points: Sequence[Point], radius: float, bend: float, y: float) -> Part:
     return _swept(_start_plane(points, y) * Circle(radius), points, bend, y)
 
 
-def groove(points: Sequence[Point], radius: float, bend: float) -> Part:
+def groove(
+    points: Sequence[Point], radius: float, bend: float, past: float = 0.5
+) -> Part:
     """A U-groove in the left half's seam face, open at y = 0, its round
-    bottom of `radius` toward +y, lengthened a little past both ends so it
+    bottom of `radius` toward +y, lengthened by `past` at both ends so it
     runs into the pocket or bay at each."""
-    pts = _extend(points, 0.5)
+    pts = _extend(points, past)
     pl = _start_plane(pts, radius)
     # Local x is the gun's +y: the round bottom about the centre, and a box
     # from it up to the seam.

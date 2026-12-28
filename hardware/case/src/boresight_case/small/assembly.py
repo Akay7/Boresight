@@ -19,6 +19,7 @@ from boresight_case.small import layout as L
 from boresight_case.vendor import (
     ESP32_HEADER,
     ESP32_PIN_LEN,
+    MX_PIN_AT,
     VENDOR,
     esp32_pin_position,
 )
@@ -36,7 +37,7 @@ ALLOWED = Counter(
         "capacitor": 1,
     }
 )
-CONSUMABLES = ("silicone-wire", "glue", "hot-glue", "grip-tape")
+CONSUMABLES = ("silicone-wire", "camera-foam", "glue", "hot-glue", "grip-tape")
 
 
 @dataclass(frozen=True)
@@ -94,9 +95,10 @@ class SmallGunError(ValueError):
 
 def switch_location() -> Location:
     """The MX switch: its plate face on the opening's back edge, its stem
-    toward the finger, turned so its clips face the sides (+-y)."""
+    toward the finger, turned so its clips face the sides (+-y) and its pins
+    are at the top."""
     return Location(
-        Plane(origin=(L.PLATE_X, 0, L.KEY_Z), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+        Plane(origin=(L.PLATE_X, 0, L.KEY_Z), x_dir=(1, 0, 0), z_dir=(0, -1, 0))
     )
 
 
@@ -173,7 +175,22 @@ def _in_groove(name: str, fit: Fit) -> list[tuple[float, float, float]]:
     corners. `body.BUNDLE` sizes the groove for every wire that shares it."""
     route = L.ROUTES[name]
     y = L.WIRE_D / 2 + fit.clearance
-    return [(x, y, z) for x, z in paths.sampled(route["path"], L.MIN_BEND, 2.0)]
+    if name == "between":  # from pocket to pocket, in the right half's recess
+        return [(x, IN_Y, z) for x, z in route["path"]]
+    line = [(x, y, z) for x, z in paths.sampled(route["path"], L.MIN_BEND, 2.0)]
+    if name == "upper":  # down into the recess before button A's pocket
+        x1, (x, z) = L.MOUTHS[0][1], route["path"][-1]
+        line = [p for p in line if p[0] > x1 - 0.3]
+        line += [(x1 - 0.3, y, z), (x + 0.6, IN_Y, z), (x, IN_Y, z)]
+    if name == "gnd-3":  # up out of the recess below button B's pocket
+        (xa, za), (xb, zb) = route["path"]
+        k = 0.32
+        line = [
+            (xa, IN_Y, za),
+            (xa + k * (xb - xa), y, za + k * (zb - za)),
+            line[-1],
+        ]
+    return line
 
 
 def _to_pin(start: tuple[float, float, float], row: int, pin: int) -> list:
@@ -187,14 +204,15 @@ def _switch_end(name: str, y: float) -> list[tuple[float, float, float]]:
     """A wire's last stretch to the trigger switch: over the switch's body
     from its groove's end, then down behind it to its pin."""
     x = L.PLATE_X - 1.5 - 5.0 - 2.3  # behind the body, at the pins
-    pin_y = -1.0 if name == "trigger" else 1.5
-    return [(x, y, L.OVER_SWITCH_Z), (x, pin_y, L.KEY_Z + 5.0)]
+    # Seen from the finger, the gun's left (+y) is on the right.
+    pin_y, up = MX_PIN_AT[0 if name == "trigger" else 1]
+    return [(x, y, L.OVER_SWITCH_Z), (x, pin_y, L.KEY_Z + up)]
 
 
 # Inside a side switch's pocket, wires run at this depth and over the
 # switch's body at this height, and down its front or back through the gap
 # beside it.
-IN_Y = 0.3
+IN_Y = L.SIDE_PLATE_Y - 1.5 - 1.0
 OVER_Z = -5.0
 
 
@@ -209,9 +227,11 @@ def _side_pin(name: str, which: str) -> list[tuple[float, float, float]]:
     """From a side switch's pin up past its body to the wire height, in
     that order."""
     x, z = L.BUTTONS[name]
-    px = x - 1.0 if which == "signal" else x + 3.0
+    # Seen from the left, the gun's front (+x) is on the left.
+    right, up = MX_PIN_AT[1 if which == "signal" else 0]
+    px = x - right
     py = L.SIDE_PINS_Y + 1.7
-    return [(px, py, z + 4.5), (px, py, OVER_Z), (px, IN_Y, OVER_Z)]
+    return [(px, py, z + up), (px, py, OVER_Z), (px, IN_Y, OVER_Z)]
 
 
 def _gap(name: str, side: str) -> list[tuple[float, float, float]]:
@@ -236,7 +256,7 @@ def wires(fit: Fit) -> list[Wire]:
     a_front, a_back, b_front = _gap("A", "front"), _gap("A", "back"), _gap("B", "front")
     b_down = [
         (_gap_x("B", "front"), IN_Y, OVER_Z),
-        (_gap_x("B", "front"), IN_Y, L.ROUTES["gnd-3"]["path"][0][1]),
+        (_gap_x("B", "front"), IN_Y, L.ROUTES["gnd-3"]["path"][0][1] + 1.6),
     ]
     to_header = [*rev(upper), *_to_pin(upper[0], *pin("button A"))]
     return [
@@ -450,6 +470,8 @@ def build(printer: Printer | None = None) -> SmallGun:
     gun.press_fits = {
         frozenset(p)
         for p in (
+            ("ESP32-CAM", LEFT),  # the ridges in its slot squeeze it
+            ("ESP32-CAM", RIGHT),
             ("ESP32-CAM", "camera"),  # the camera on its ribbon, on the board
             ("trigger switch", "keycap"),  # the keycap on the stem
             ("trigger switch", LEFT),  # the switch's own clips grip the lip

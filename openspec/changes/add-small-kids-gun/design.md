@@ -109,11 +109,11 @@ x −75.
 - Two more MX switches, each with a standard 1u keycap, on the left side of
   the frame at x −62.5 and −40 and z −13. That is about 15 and 38 mm
   forward of the grip's back and 13 mm above the grip.
-- Each sits in a well 18.5 mm square, so only the top 0.9 mm of its keycap
-  stands out and the gun stays 34 mm wide. The well is deep enough to take
-  the keycap's 4 mm travel.
-- The switch's plate is 1.5 mm of the left half, 2.8 mm from the seam. The
-  switch's body and pins reach across the seam into a pocket in the right
+- Each keycap sits in a well 18.5 mm square, deep enough for its 4 mm of
+  travel. A cap 17.4 mm above the plate stands 2.2 mm out, which makes the
+  gun 36 mm wide there and 34 mm elsewhere.
+- The switch's plate is 1.5 mm of the left half, right at the seam. The
+  switch's body and pins lie wholly in a pocket in the right
   half, and the wires come to the pins inside that pocket.
 
 Each figure above is a target the checks hold to the spec's limits. They
@@ -140,7 +140,8 @@ in this change.
   - a front sight: a ramp up to a blade 4 mm wide and 11 mm tall on the
     seam, just above the hammer so that a level eye sees it, with 45° sides so that each half prints it without support;
   - a lug under the camera;
-  - a claw hammer;
+  - a claw hammer, with a notch 6 mm wide and 3 mm deep in its top as the
+    rear sight, half in each half, so it prints open upward;
   - a rounded heel on the grip.
 - **The alien details:**
   - low vertebra bumps along the top;
@@ -374,9 +375,9 @@ short:
   needed.
 - **Keycap profiles differ in height,** which moves the reach and how far
   the side keycaps stand out.
-  → The layout uses a cap 8 mm tall. The 42–50 mm reach window leaves
-  about 3.6 mm below and 4.4 mm above it for the trigger's cap. The side
-  buttons need a cap about 8 mm tall, and the parts list says so.
+  → The side switches lie at the seam, as deep as they go, and the layout
+  uses a cap measured by hand, its top 17.43 mm above the plate. One of
+  14.6 mm fits too: it sits 0.6 mm below the side, and the reach is 2.8 mm shorter, still in the 42–50 mm window. One of 18.4 mm leaves the finger its 17 mm. The parts list gives the range.
 
 ## Migration Plan
 

@@ -32,12 +32,11 @@ It SHALL have no battery, regulator, hub board, power switch, plug or socket.
 
 ### Requirement: The small gun fits a child's hand
 The small gun SHALL be sized for a hand of about 6 to 10 years old:
-- the reach SHALL be 42–50 mm, measured at the finger's height from the grip's back to the keycap's face;
-- the trigger opening SHALL have at least 17 mm ahead of the keycap, for a
-  child's finger;
+- the reach SHALL be 42–50 mm, from the grip's back to the keycap's face;
+- the trigger opening SHALL have at least 17 mm ahead of the keycap;
 - the grip SHALL be rounded across, with no 90-degree edge along it;
 - the grip SHALL be 60–70 mm long, with a girth of no more than 100 mm;
-- the whole gun SHALL fit within 130×125×34 mm (length, height, width).
+- the whole gun SHALL fit within 130×125×36 mm, side keycaps included.
 
 #### Scenario: Measured on the model
 - **WHEN** the reach, the grip's length and girth, and the overall size
@@ -94,6 +93,7 @@ holes in the other, only to line the halves up while the glue sets.
 ### Requirement: Every part is trapped between the halves
 Once the halves are closed, each of the following SHALL sit in pockets that hold it on every side:
 - the board;
+- the camera, with a pad of soft foam between it and the board's card slot;
 - the trigger switch;
 - the two spare buttons' switches;
 - the cable;
@@ -185,7 +185,7 @@ No other pin SHALL be wired. Every wire SHALL solder to the header pins at the b
 - **THEN** the unchanged firmware opens setup mode as on any other gun
 
 ### Requirement: The spare buttons are on the left side
-Both spare buttons SHALL be on the left side, above the grip, within reach of a right hand's thumb. Each SHALL be an MX switch sunk in a well in the side, with only its keycap's top 0.8–1.5 mm proud of the side. Its full travel SHALL clear the body. Until the firmware gives them actions, pressing them SHALL do nothing.
+Both spare buttons SHALL be on the left side, above the grip, within reach of a right hand's thumb. Each SHALL be an MX switch wholly inside the gun, with only its keycap in a well in the side. A keycap whose top is 17.4 mm above the switch's plate SHALL stand 0.8–2.5 mm proud, one of 18.4 mm at most 3.3 mm, and one of 14.6 mm SHALL sit no more than 1 mm below the side. Its full travel SHALL clear the body. Until the firmware gives them actions, pressing them SHALL do nothing.
 
 #### Scenario: Buttons within the thumb's reach
 - **WHEN** the buttons' positions are measured on the model
@@ -208,16 +208,57 @@ top and the antenna at the bottom.
   against the closed halves
 - **THEN** no printed part is in it
 
-### Requirement: The small gun has a front sight
+### Requirement: The small gun has a front and a rear sight
 A front sight SHALL stand on the seam over the nose, at least 6 mm above
-the top of the gun, at most 5 mm wide along its top, and in sight over the
-gun's back to an eye level with it. It SHALL be rounded in the side view
-like the rest of the outline.
+the top of the gun and at most 5 mm wide along its top. It SHALL be rounded
+in the side view like the rest of the outline. The rear sight SHALL be a
+notch in the hammer's top, on the seam. At least 3 mm of the front sight
+SHALL be in sight through it to an eye level with the front sight's top,
+with light on both sides of the blade.
 
 #### Scenario: Looking along the gun
 - **WHEN** the closed gun is seen from behind
-- **THEN** the sight is a narrow blade in the middle, not a ridge across
+- **THEN** the front sight is a narrow blade in the middle, not a ridge across
   the gun's whole width
+
+#### Scenario: Aiming
+- **WHEN** an eye behind the hammer is level with the front sight's top
+- **THEN** the blade shows in the notch, with a gap on each side to centre it by
+
+### Requirement: The board can be plugged in for tests
+Behind the board there SHALL be room for a Dupont plug and its wire's bend on
+each header pin the gun uses.
+
+#### Scenario: Trying the gun before soldering the board
+- **WHEN** a builder connects the board with female Dupont wires
+- **THEN** the halves close over the plugs
+
+### Requirement: The board is held still and its lights show
+The gun SHALL grip the ESP32-CAM in its slot on both faces, near its upper and
+lower edges, so that it neither rattles in the closed gun nor falls out of the
+open left half, and SHALL back its two upper corners against the pull of a
+plug. Its red status light SHALL show through a window that the one who aims
+can see, and its white flash light through a window in the side.
+
+#### Scenario: Pulling off a plug
+- **WHEN** a builder pulls a Dupont plug off the header with the gun open
+- **THEN** the board rests on the stops behind it and stays in its slot
+
+#### Scenario: Reading the gun's state
+- **WHEN** the closed gun streams, or meets an error
+- **THEN** the red light's pattern can be seen from behind the gun
+
+### Requirement: The board's real parts have room
+The checks' model of the ESP32-CAM SHALL hold the parts that stand out of the
+real board: the reset button, the parts beside the module, the white light, the
+header's solder joints and the ring round the lens. None of them SHALL touch a
+half, for boards 39.8 to 40.7 mm long. The gun SHALL have no memory card, and
+its instructions SHALL say so.
+
+#### Scenario: A real board in the printed gun
+- **WHEN** the board and its camera are laid into the left half and the halves
+  closed
+- **THEN** nothing but the ridges that grip its edges touches the board
 
 ### Requirement: Metal stays clear of the antenna
 No metal part SHALL be within 10 mm of the ESP32-CAM's antenna:

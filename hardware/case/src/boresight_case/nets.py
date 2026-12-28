@@ -65,7 +65,7 @@ DEBUG_WAYS = (
     "nc (VCC is an output)",
     "socket RX",
     "socket TX",
-    "socket GND",
+    "nc (reset on some boards)",
 )
 
 

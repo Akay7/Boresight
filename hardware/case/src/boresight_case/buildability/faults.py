@@ -394,6 +394,27 @@ def _off_board(case):
     return case.broken(subject=replace(case.subject, pads=(pad,)))
 
 
+@fault("motion", "a board flat on the plastic", "small", "ESP32-CAM", "small-left")
+def _no_joints(case: Case) -> Case:
+    """There was once 0.2 mm in front of the header's first five pins."""
+    from boresight_case.small import layout as L
+    from boresight_case.vendor import ESP32_PCB
+
+    x, z = L.BOARD_BACK_X + ESP32_PCB, L.BOARD_TOP_Z
+    whole = case.subject.parts["small-left"] + _box(x + 0.3, x + 2, 8, 13, z - 15, z)
+    return case.broken(subject=case.subject.with_part("small-left", whole))
+
+
+@fault("room", "a bay too shallow for plugs", "small", "a plug on IO13, row +1")
+def _shallow(case: Case) -> Case:
+    """The bay was once 14 mm deep: enough for solder, not for a plug."""
+    from boresight_case.small import layout as L
+
+    x, z = L.PLUG_BAY_X, L.PLUG_BAY_Z0
+    whole = case.subject.parts["small-right"] + _box(x, -14, -13, -9, z, -13)
+    return case.broken(subject=case.subject.with_part("small-right", whole))
+
+
 @fault("room", "no room for solder", "small", "solder on button A", "small-right")
 def _no_solder_room(case):
     from boresight_case.small import layout as L
@@ -711,6 +732,31 @@ def _pinched(case: Case) -> Case:
 
     x = L.grip_mid_x(-60.0)
     return _added(case, "small-right", x - 3, x + 3, -1, 1.5, -61, -59)
+
+
+@fault("use", "a web across the cable's end", "small", "the USB cable", "small-left")
+def _web(case: Case) -> Case:
+    """The groove once stopped 0.7 mm short of the wiring bay."""
+    from boresight_case.small import layout as L
+
+    x, z = L.CABLE_PATH[-1][0], L.BAY[3]
+    return _added(case, "small-left", x - 3, x + 3, 0, 4, z - 0.5, z)
+
+
+@fault("use", "a light with no window", "small", "the status light's way out")
+def _dark(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    x, z = L.LIGHT_FROM
+    return _added(case, "small-left", x - 5, x + 3, 0, 3, z, z + 1)
+
+
+@fault("use", "a white light walled in", "small", "the white light's way out")
+def _walled(case: Case) -> Case:
+    from boresight_case.small import layout as L
+
+    x, z = L.FLASH_AT
+    return _added(case, "small-left", x - 3, x + 3, 14, 15, z - 3, z + 3)
 
 
 @fault("use", "a sight behind the hammer", "small", "the front sight")

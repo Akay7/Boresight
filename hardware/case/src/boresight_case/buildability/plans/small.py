@@ -7,6 +7,7 @@ import math
 from functools import cache
 
 import manifold3d as m3
+from build123d import Location
 
 from boresight_case.buildability import use
 from boresight_case.buildability.leads import bundle_radius
@@ -33,8 +34,8 @@ from boresight_case.geom import box
 from boresight_case.interfaces import Fit
 from boresight_case.mesh import to_manifold
 from boresight_case.nets import small as small_netlist
+from boresight_case.small import body, paths
 from boresight_case.small import layout as L
-from boresight_case.small import paths
 from boresight_case.small.assembly import (
     LEFT,
     NAME,
@@ -48,6 +49,12 @@ from boresight_case.small.assembly import (
     terminals,
 )
 from boresight_case.vendor import (
+    DUPONT_BEND,
+    DUPONT_LEN,
+    ESP32_FLASH_LED,
+    ESP32_HEADER,
+    ESP32_HEADER_PLASTIC,
+    ESP32_RED_LED,
     MX_BELOW,
     MX_PINS,
     MX_PLATE,
@@ -69,12 +76,13 @@ FROM_SEAM = (
 # `plan` gives each what it does.
 STEPS = (
     (
-        "Print the fit coupon (`boresight-case coupon`) and try a switch in its 14 mm "
-        "cut-out. If it is tight, file the cut-out: the clearance setting does not "
-        "change it. The ESP32-CAM should drop through its frame, and the camera's "
-        "square body (8.5 mm) through the hole beside it: the gun's pockets are the "
-        "same size. Measure the cable (at most 4 mm thick). Then print both halves, "
-        "and clean off anything that sags in the two side wells, whose inner ledges "
+        "Print the fit coupon (`boresight-case coupon`) and try a switch in its 14 "
+        "mm cut-out. If it is tight, file the cut-out: the clearance setting does "
+        "not change it. The ESP32-CAM should drop through its frame, and the "
+        "camera's square body (8.5 mm) through the hole beside it: the gun's pockets "
+        "are the same size. Measure the cable (at most 4.5 mm thick) and the "
+        "capacitor (at most 8 mm across and 15 mm long). Then print both halves, and "
+        "clean off anything that sags in the two side wells, whose inner ledges "
         "print over air."
     ),
     (
@@ -95,29 +103,32 @@ STEPS = (
         "once they are wired."
     ),
     (
-        "On the bench, first cut the USB cable, keep the end with the plug, and strip "
-        "40 mm of its jacket. Cut the braid and every core but red and black back to "
-        "the jacket. Hold the bare ends apart, plug it in, and check with a "
+        "On the bench, first cut the USB cable, keep the end with the plug, and "
+        "strip 40 mm of its jacket. Cut the braid and every core but red and black "
+        "back to the jacket. Hold the bare ends apart, plug it in, and check with a "
         "multimeter that red is +5 V against black: colours can be wrong, so go by "
-        "the meter. Unplug it. Cut the wires to the "
-        "lengths in the wiring table. Solder the header ends of the trigger, button "
-        "A, button B and GND 1 wires, with GND 1 on the GND beside IO0; the cable's "
-        "red core to 5V and its black core to the GND beside 5V; and the trigger "
-        "switch's two wires (trigger and GND 3). Leave the GND beside U0T alone: on "
-        "some boards it is the reset. Solder on the side of each pin, not over its "
-        "tip. Then solder the capacitor's legs to the same two pins as the cable, the "
-        "leg beside its stripe to GND and the other to 5V, each inside a piece of the "
-        "wire's insulation. The wrong way round, it can burst."
+        "the meter. Unplug it. Cut the wires to the lengths in the wiring table. "
+        "Solder the header ends of the trigger, button A, button B and GND 1 wires, "
+        "with GND 1 on the GND beside IO0; the cable's red core to 5V and its black "
+        "core to the GND beside 5V; and the trigger switch's two wires (trigger and "
+        "GND 3). Leave the GND beside U0T alone: on some boards it is the reset. "
+        "Solder on the side of each pin, not over its tip. Then solder the "
+        "capacitor's legs to the same two pins as the cable, the leg beside its "
+        "stripe to GND and the other to 5V, each inside a piece of the wire's "
+        "insulation. The wrong way round, it can burst."
     ),
     (
-        "Lay the board into the left half with its antenna down and its camera folded "
-        "flat over the card slot, the lens forward. Lay in the trigger switch, its "
-        "pins up, with its keycap, then the cable, and each wire in its groove; GND 2 "
-        "goes between the two side switches. Prop the half so that it does not rock "
-        "on the keycaps. The capacitor goes into the round pocket behind the board; "
-        "wrap a thinner one in tape until it does not rattle. Fill the two wells "
-        "round the cable in the grip with hot glue, level with the seam: that is what "
-        "holds the cable against a pull. Use a low-temperature glue gun, let the glue "
+        "Put no memory card in the board: it would stick out into the plastic. Stick "
+        "the 1 mm foam on the card slot and fold the camera flat over it, the lens "
+        "forward. Lay the board into the left half with its antenna down, evenly; "
+        "the ring round the lens goes into its hole in the nose. Lay in the trigger "
+        "switch, its pins up, with its keycap, then the cable, and each wire in its "
+        "groove; GND 2 goes between the two side switches. Prop the half so that it "
+        "does not rock on the keycaps. The capacitor goes into the round pocket "
+        "behind the board; wrap a thinner one in tape until it does not rattle. Wrap "
+        "a cable thinner than 4 mm in tape where it crosses the two wells in the "
+        "grip. Fill the wells with hot glue, level with the seam: that is what holds "
+        "the cable against a pull. Use a low-temperature glue gun, let the glue "
         "cool, and trim it flush."
     ),
     (
@@ -130,22 +141,22 @@ STEPS = (
         "With the cable unplugged, put a multimeter's black probe on the GND beside "
         "5V. IO13, IO14 and IO15 must each connect to it only while their button is "
         "pressed. 5V, 3V3, VCC and IO0 must never connect to it; the capacitor may "
-        "make 5V beep for a moment. IO12 must not connect to IO13. Nothing else tests "
-        "the two side buttons."
+        "make 5V beep for a moment. IO12 must not connect to IO13. Nothing else "
+        "tests the two side buttons."
     ),
     (
         "Close the halves dry on their pegs and plug the cable into a 5 V charger "
-        "that gives at least 1 A, not into a computer. Let it run for 10 minutes: the "
-        "server's log must name the gun and not lose it, and the trigger must fire. "
-        "Then unplug it, hold the trigger, plug it in and keep holding until the "
-        "Boresight-XXXX network appears, about 10 seconds. That is the only way back "
-        "into a sealed gun."
+        "that gives at least 1 A, not into a computer. Let it run for 10 minutes: "
+        "the server's log must name the gun and not lose it, and the trigger must "
+        "fire. Then unplug it, hold the trigger, plug it in and keep holding until "
+        "the Boresight-XXXX network appears, about 10 seconds. That is the only way "
+        "back into a sealed gun."
     ),
     (
         "Glue the gun only when steps 7 and 8 have passed: it does not open again. "
         "Open the halves, roughen the seam faces with fine sandpaper and wipe them "
-        "clean. Glue the seam faces only, with 2-part epoxy: stay 2 mm from the board "
-        "and switch pockets, and run a thin line 1 mm from the wire and cable "
+        "clean. Glue the seam faces only, with 2-part epoxy: stay 2 mm from the "
+        "board and switch pockets, and run a thin line 1 mm from the wire and cable "
         "grooves. Close them on the pegs and clamp or tape them for as long as the "
         "glue's packet says. Tape round the grip gives small hands a better hold."
     ),
@@ -195,9 +206,10 @@ def _passages(gun: SmallGun) -> tuple[Passage, ...]:
             path[-1] = (ends[name] - r - 0.1, path[-1][1])
         way = [(x, r + c, z) for x, z in paths.sampled(path, L.MIN_BEND, 1.0)]
         if name == "gnd-3":
-            # Out of button B's pocket, under the edge of its plate.
-            (x, z), top = path[0], L.SIDE_PLATE_Y - 1.5
-            way = [(x, top - r - 0.6, z + 1.0), *(p for p in way if p[2] < z - 0.7)]
+            # Out of button B's pocket, through the recess below it.
+            (x, z), down = path[0], -r - 0.1
+            way = [p for p in way if p[2] < z - 0.7]
+            way = [(x, down, z + 2.5), (way[0][0], down, way[0][2]), *way]
         out.append(Passage(f"groove {name}", tuple(way), count[name], L.WIRE_D, halves))
     z = L.ROUTES["upper"]["path"][-1][1]
     plate = L.SIDE_PLATE_Y - 1.5  # its inner face
@@ -218,7 +230,8 @@ SOLDER = 1.3  # what a joint stands beyond its pin, whatever room it is given
 
 
 def _rooms() -> dict[str, m3.Manifold]:
-    """Beyond every switch's pins, for the solder on them."""
+    """Beyond every switch's pins, for the solder on them, and for a Dupont
+    plug on each header pin that a wire goes to."""
     deep = SOLDER
     out = {
         f"solder on button {n}": box(
@@ -230,7 +243,27 @@ def _rooms() -> dict[str, m3.Manifold]:
     out["solder on the trigger switch"] = box(
         end - deep, end, -4, 4, L.KEY_Z - 5, L.KEY_Z + 5
     )
+    # From just past the pin's tip, which the plug takes in, to its wire's bend.
+    end = L.BOARD_BACK_X - ESP32_HEADER_PLASTIC - DUPONT_LEN - DUPONT_BEND
+    for row, pin in sorted(set(L.PINS.values())):
+        x, y, z = pin_point(row, pin)
+        name = f"a plug on {ESP32_HEADER[row][pin - 1]}, row {row:+d}"
+        out[name] = box(end, x - 0.6, y - 1.3, y + 1.3, z - 1.27, z + 1.27)
     return {n: to_manifold(s) for n, s in out.items()}
+
+
+def _light() -> tuple[tuple[float, float, float], ...]:
+    """From the board's red light, up to its window's mouth, and out."""
+    led = (body.board_location() * Location(ESP32_RED_LED)).position
+    (x, z), (dx, dz) = L.LIGHT_FROM, L.LIGHT_WAY
+    return (tuple(led), (x, 0.0, z), (x + 12 * dx, 0.0, z + 12 * dz))
+
+
+def _flash() -> tuple[tuple[float, float, float], ...]:
+    """From the board's white light, sideways to its window, and out."""
+    led = (body.board_location() * Location(ESP32_FLASH_LED)).position
+    x, z = L.FLASH_AT
+    return (tuple(led), (x - 0.2, 12.0, z), (x, L.HALF_W + 2.0, z))
 
 
 def _uses(gun: SmallGun) -> tuple[Use, ...]:
@@ -263,8 +296,11 @@ def _uses(gun: SmallGun) -> tuple[Use, ...]:
     path = paths.sampled(L.CABLE_PATH, L.CABLE_BEND, 2.0)
     x, z = path[0]
     lean = math.tan(L.GRIP_LEAN)
-    # On out of the grip, and to just short of where its jacket ends.
-    way = ((x - 30.0 * lean, z - 30.0), *path[:-1])
+    # On out of the grip at one end, and well into the wiring bay at the other.
+    (x1, z1), (x2, z2) = path[-2:]
+    k = 3.0 / math.dist((x1, z1), (x2, z2))
+    bay = (x2 + k * (x2 - x1), z2 + k * (z2 - z1))
+    way = ((x - 30.0 * lean, z - 30.0), *path, bay)
     out += [
         Use(
             "the USB cable",
@@ -275,11 +311,27 @@ def _uses(gun: SmallGun) -> tuple[Use, ...]:
             ("cable", "ESP32-CAM", "capacitor"),
         ),
         Use(
-            "the front sight, level with the eye",
-            use.sight_line(L.SIGHT_TOP, -400.0, -60.0),
-            0.5,
-            5.0,
-            "mm of it in sight over the gun's back",
+            "the front sight, through the rear notch",
+            use.sight_line(L.SIGHT_TOP, -400.0, -60.0, 2 * L.SIGHT_HALF_TOP + 1.0),
+            3.0,
+            8.0,
+            "mm of it in sight, its whole width",
+        ),
+        Use(
+            "the status light's way out",
+            use.beam(_light()),
+            2.0,
+            6.0,
+            "mm for the beam's width",
+            ("ESP32-CAM",),
+        ),
+        Use(
+            "the white light's way out",
+            use.beam(_flash()),
+            2.0,
+            6.0,
+            "mm for the beam's width",
+            ("ESP32-CAM",),
         ),
     ]
     return tuple(out)

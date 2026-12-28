@@ -15,7 +15,13 @@ from boresight_case.interfaces import (
     SlideFit,
     ThroughBolt,
 )
-from boresight_case.vendor import PI_HOLE_D, PI_HOLES, PICAM_HOLE_D, PICAM_HOLES
+from boresight_case.vendor import (
+    PI_HOLE_D,
+    PI_HOLES,
+    PICAM_HOLE_D,
+    PICAM_HOLES,
+    PICAM_PCB,
+)
 
 # -- ports: every end of the receiver and of a barrel ----------------------------
 
@@ -134,13 +140,13 @@ def picam_pegs() -> tuple[Peg, ...]:
     """Pegs from the camera module's front plate back through the camera's
     holes (the first barrel's coordinates)."""
     face = L.BARREL_LEN
-    standoff = face - (L.PICAM_PCB_BACK_X + 1.0)
+    standoff = face - (L.PICAM_PCB_BACK_X + PICAM_PCB)
     return tuple(
         Peg(
             base=(face, hy, hz),
             axis=(-1, 0, 0),
             hole_d=PICAM_HOLE_D,
-            length=1.0 + 1.0,
+            length=PICAM_PCB + 1.0,
             standoff_d=4.0,
             standoff_h=standoff,
         )

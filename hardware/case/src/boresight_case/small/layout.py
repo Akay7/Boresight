@@ -12,13 +12,19 @@ from __future__ import annotations
 import math
 
 from boresight_case.vendor import (
+    CAMERA_GAP,
+    CAPACITOR,
+    DUPONT_BEND,
+    DUPONT_LEN,
+    ESP32_FLASH_LED,
     ESP32_H,
+    ESP32_HEADER_PLASTIC,
     ESP32_LENS,
     ESP32_PCB,
     ESP32_SD,
     ESP32_W,
     KEYCAP,
-    MX_ABOVE,
+    KEYCAP_SKIRT,
     MX_BELOW,
     MX_PINS,
     MX_PLATE,
@@ -32,13 +38,13 @@ from boresight_case.vendor import (
 REACH = (42.0, 50.0)  # grip's back to the keycap's face, at the finger
 GRIP_LENGTH = (60.0, 70.0)
 GIRTH_MAX = 100.0
-ENVELOPE = (130.0, 125.0, 34.0)  # length, height, width
+ENVELOPE = (130.0, 125.0, 36.0)  # length, height, width with the side keycaps
 BUTTON_FORWARD = (15.0, 40.0)  # ahead of the grip's back
 BUTTON_ABOVE = (0.0, 25.0)  # above the grip's top
-BUTTON_PROUD = (0.8, 1.5)
+BUTTON_PROUD = (0.8, 3.3)
 ANTENNA_CLEAR = 10.0
 MIN_BEND = 4.0  # no wire bends tighter than this radius
-CABLE_BEND = 10.0  # nor the cable than this: 2.5 times its 4 mm jacket
+CABLE_BEND = 11.3  # nor the cable than this: 2.5 times its 4.5 mm jacket
 
 # -- the body --------------------------------------------------------------------------
 
@@ -97,7 +103,9 @@ def _bumps(x0: float, x1: float, n: int, h: float) -> list:
 # The nose's front face, just ahead of the lens (LENS_FRONT_X): deep enough
 # to keep a knock off the glass, too shallow to be in the picture.
 LENS_RECESS = 1.0
-NOSE_FRONT_X = ESP32_PCB + ESP32_SD + 0.3 + OV2640_BODY_T + OV2640_LENS_L + LENS_RECESS
+NOSE_FRONT_X = (
+    ESP32_PCB + ESP32_SD + CAMERA_GAP + OV2640_BODY_T + OV2640_LENS_L + LENS_RECESS
+)
 _N = NOSE_FRONT_X
 OUTLINE = [
     (_N, -6.0),
@@ -153,10 +161,17 @@ SIGHT = [
 SIGHT_TOP = 11.0  # above the hammer, so a level eye sees it
 SIGHT_HALF_TOP = 2.0  # half the blade's width along its top
 
+# The rear sight: a square notch in the hammer's top, half in each half, so
+# each prints it open upward. From arm's length the blade's top looks about
+# 3 mm wide in it, with light on both sides.
+NOTCH_W = 6.0
+NOTCH_Z = 7.0  # its floor; the hammer's top is at 10.1
+NOTCH_X = (-105.0, -82.0)  # through the whole hammer
+
 # The trigger opening, inside the guard. Its back edge is the switch's
 # plate: straight from the frame's underside to below the keycap.
-PLATE_X = -49.5  # the plate's front face: where the switch's housing rests
-HOLE_FRONT_X = -17.7  # room for a finger before the keycap; the cable is ahead
+PLATE_X = -53.1  # the plate's front face: where the switch's housing rests
+HOLE_FRONT_X = -17.6  # room for a finger before the keycap; the cable is ahead
 _H = HOLE_FRONT_X
 HOLE = [
     (_H, -31.0),
@@ -177,17 +192,56 @@ BOARD_BACK_X = 0.0
 BOARD_TOP_Z = -3.5  # under the top wall
 BOARD_CZ = BOARD_TOP_Z - ESP32_H / 2  # the board turned antenna-down
 LENS_Z = BOARD_CZ - ESP32_LENS[1]
-OV2640_BACK_X = BOARD_BACK_X + ESP32_PCB + ESP32_SD + 0.3  # on the micro-SD slot
+OV2640_BACK_X = BOARD_BACK_X + ESP32_PCB + ESP32_SD + CAMERA_GAP  # foam, card slot
 LENS_FRONT_X = OV2640_BACK_X + OV2640_BODY_T + OV2640_LENS_L
 VIEW_SPARE_DEG = 15.0  # the nose keeps this far out of the picture, each way
+# In front of the board: room for the header pins' ends and the solder on them,
+# which stand up to ESP32_JOINT out of the camera side beside the card slot.
+# The board's edges keep their lips.
+JOINT_ROOM = 3.0
+# From here to there along the board, from its 5V end, the white light and two
+# transistors stand at its very edges: no lip in front of it.
+BARE_EDGE = (23.6, 32.0)
+# Behind the board, small parts beside the module: from the bay down to here
+# there is this much room, nearly to its edges.
+BACK_ROOM, BACK_ROOM_Y, BACK_ROOM_TO = 1.4, 12.4, 33.5
 # The wiring bay behind the board: the header pins and their joints. Its
 # sides stop short of the board's edges, which rest on lips behind them.
 BAY = (-14.0, BOARD_BACK_X, 12.95, -28.3, -2.5)  # x0, x1, half-width, z0, z1
 
+# What holds the board still. Behind its two upper corners, above the header,
+# solid stops: |y| from here out, clear of the reset button, from this z up,
+# this thick. In its slot, near its upper edge and below its parts, ridges on
+# both faces that squeeze it a little, so that it does not shake the camera and
+# stays in an open half.
+STOP_Y, STOP_Z, STOP_T = 10.4, -5.6, 3.0
+RIDGE_Z = (BOARD_TOP_Z - 1.1, BOARD_TOP_Z - 36.0)
+RIDGE_Y = (10.6, ESP32_W / 2)
+RIDGE_SQUEEZE = 0.05  # into each face of the board
+RIDGE_LEAD = 1.2  # it rises over this much, so the board slides in
+
+# The window for the board's red status light: a round channel on the seam from
+# the bay's roof back and up through the front sight's ramp, where the one who
+# aims sees it. Hot glue or clear filament in it spreads the light.
+LIGHT_D = 3.2
+LIGHT_FROM = (-10.0, -2.5)  # at the bay's roof
+LIGHT_WAY = (-1.0, 1.0)  # back and up, at 45 degrees
+# And one for the white flash light on the board's front: a hole through the
+# left side beside it. Today's firmware keeps that light off.
+FLASH_AT = (3.4, BOARD_CZ - ESP32_FLASH_LED[2])  # x, z: level with it
+
+# Behind the bay, room for a Dupont plug and its wire's bend on each pin the gun
+# uses (PINS), for a board that is plugged in and not soldered. It is open to
+# the seam in both halves. In the left one its top is lower, to leave the wall
+# under the capacitor that holds it.
+PLUG_BAY_X = -(ESP32_HEADER_PLASTIC + DUPONT_LEN + DUPONT_BEND + 0.25)
+PLUG_BAY_Z0 = -24.7  # takes in the groove of the trigger's wire
+PLUG_BAY_TOP = {+1: -12.4, -1: -4.1}  # by side: left, right
+
 # The capacitor across the board's 5V and GND, in a pocket behind the bay:
 # it lies crosswise, partly in each half, its legs toward the right one,
 # where those two pins are.
-CAP_D, CAP_L = 8.0, 13.0
+CAP_D, CAP_L = CAPACITOR
 CAP_X, CAP_Z = -19.5, -6.8  # its axis
 CAP_Y0 = -8.0  # the end its legs leave from: near the pins, so they reach
 CAP_LEG_D = 0.6  # datasheet: 0.6 mm legs on an 8 mm can
@@ -197,7 +251,7 @@ CAP_LEG_ROOM = 3.5  # beyond the can, for its legs to turn to the bay
 # -- the trigger -----------------------------------------------------------------------
 
 KEY_Z = -36.0  # the switch's and keycap's axis
-KEYCAP_BASE_X = PLATE_X + MX_ABOVE
+KEYCAP_BASE_X = PLATE_X + KEYCAP_SKIRT
 KEYCAP_FACE_X = KEYCAP_BASE_X + KEYCAP[2]
 MX_CLIP = 0.6  # the switch's clips reach this far past the cut-out's edge
 # Above the switch's body, behind the lip: room for its two wires to come
@@ -209,16 +263,18 @@ OVER_SWITCH_Z = -27.7  # the wires' height there
 
 # Two more MX switches with 1u keycaps, on the left side above the grip,
 # under a right thumb: A in front. Each sits in a well, so only the top of
-# its keycap stands out.
+# its keycap stands out. The plate lies right at the seam: the switch and its
+# wires are all in the right half, as deep as they can go, which leaves room
+# in the left one for a tall keycap and its travel.
 BUTTONS = {"A": (-40.0, -13.0), "B": (-62.5, -13.0)}
-SIDE_PROUD = 0.9  # the keycap's top past the side
-SIDE_TOP_Y = HALF_W + SIDE_PROUD
-SIDE_KEYCAP_Y = SIDE_TOP_Y - KEYCAP[2]  # the keycap's skirt, at rest
-SIDE_PLATE_Y = SIDE_KEYCAP_Y - MX_ABOVE  # the plate's outer face
+SIDE_PLATE_Y = MX_PLATE  # the plate's outer face
+SIDE_KEYCAP_Y = SIDE_PLATE_Y + KEYCAP_SKIRT  # the keycap's skirt, at rest
+SIDE_TOP_Y = SIDE_KEYCAP_Y + KEYCAP[2]
+SIDE_PROUD = SIDE_TOP_Y - HALF_W  # the keycap's top past the side
 SIDE_PINS_Y = SIDE_PLATE_Y - MX_PLATE - MX_BELOW - MX_PINS  # across the seam
-# The well takes the keycap's whole travel; below it, the hole for the
-# housing; between them a 45-degree step.
-SIDE_WELL_Y = SIDE_KEYCAP_Y - MX_TRAVEL - 0.3
+# The well takes the keycap's whole travel, and ends just short of the plate in
+# a 45-degree step, so that the plate's ledge is narrow enough to print.
+SIDE_WELL_Y = SIDE_KEYCAP_Y - MX_TRAVEL - 0.05
 PIN_ROOM = 1.5  # beyond every switch's pins, for the solder on them
 SIDE_POCKET_TOP_Z = -4.0  # above the body, room for its wires
 SIDE_POCKET_SPARE = 1.5  # beside the body, round each side, for wires
@@ -241,31 +297,40 @@ SLACK = 10.0  # added to each wire's path when cut
 # the trigger switch.
 ROUTES = {
     # It dips at the bay, to pass under the capacitor.
-    "upper": {"path": [(-14.0, -16.5), (-25.5, -13.0), (-30.45, -13.0)], "wires": 3},
+    "upper": {"path": [(-14.0, -16.5), (-25.5, -13.0), (-29.3, -13.0)], "wires": 3},
     "between": {"path": [(-49.55, -13.0), (-52.95, -13.0)], "wires": 2},
-    "lower": {"path": [(-14.0, -23.5), (-50.5, -23.5), (-54.0, -27.7)], "wires": 1},
-    "gnd-3": {"path": [(-53.9, -19.5), (-56.0, -27.7)], "wires": 1},
+    "lower": {
+        "path": [(-14.0, -23.7), (-54.3, -23.7), (PLATE_X - 4.5, -27.7)],
+        "wires": 1,
+    },
+    "gnd-3": {"path": [(-58.5, -23.9), (PLATE_X - 7.6, -27.7)], "wires": 1},
 }
-# Where wires that share a groove enter a side switch's pocket, the left
-# half's pocket is only as deep as the plate leaves it, so the right half
-# has a recess for them to dip into: (x0, x1, route).
-MOUTH_DEPTH = 2.5
-MOUTHS = ((-31.0, -26.1, "upper"), (-53.5, -49.0, "between"))
+# The side switches' pockets are in the right half only, so where wires go
+# into one, that half has a recess for them to dip into: (x0, x1, route).
+MOUTH_DEPTH = 3.8
+MOUTHS = ((-31.0, -25.5, "upper"), (-53.5, -49.0, "between"))
+# And one below button B's pocket, for the wire to the trigger: x0, x1, z0, z1.
+GND3_MOUTH = (-59.9, -52.7, -25.7, -20.9)
+GND3_DEPTH = 2.2
 # Up the grip along its middle, forward through the trigger
 # guard, up the chin behind the board (10.2 mm clear of the antenna) and
 # into the bay's bottom.
 CABLE_PATH = [
     (grip_mid_x(-98.0), -98.0),
     (grip_mid_x(-54.25), -54.25),
-    (-13.2, -54.25),
-    (-13.2, -33.0),
-    (-12.0, -29.0),
+    (-13.4, -54.25),
+    (-13.4, -33.0),
+    (-12.2, -29.0),
 ]
+
+# The groove goes on this far beyond the jacket's end. The path leans there, so
+# less would leave a web of plastic between the groove and the bay.
+CABLE_GROOVE_PAST = 2.0
 
 # Two wells round the cable, on its straight run up the grip: hot glue in
 # them locks the jacket to the left half, whatever its diameter.
 GLUE_WELLS_Z = (-79.0, -67.0)
-GLUE_WELL = (9.0, 8.0, 6.0)  # along the cable, across it, deep
+GLUE_WELL = (9.0, 9.0, 6.6)  # along the cable, across it, deep
 
 # Which header pin each wire lands on: (row, pin), rows as in vendor.ESP32_HEADER.
 PINS = {

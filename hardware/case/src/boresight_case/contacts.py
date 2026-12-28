@@ -34,11 +34,12 @@ LIMITS: tuple[tuple[str, str, str, float], ...] = (
     ("return spring", "*", "spring on a spigot", 35.0),
     ("cell holder", "drawer-*", "pressed past the lips", 60.0),
     ("camera", "ESP32-CAM", "folded over the card slot", 10.0),
-    ("light guide", "ESP32-CAM", "its tip at the LED", 10.0),
     ("vibration motor", "feedback-vibration", "press fit in its ring", 5.0),
     # The small gun.
     ("cable", "small-left", "press fit in its groove", 40.0),
     ("cable", "small-right", "press fit in its groove", 10.0),
+    ("ESP32-CAM", "small-left", "squeezed by the slot's ridges", 0.5),
+    ("ESP32-CAM", "small-right", "squeezed by the slot's ridges", 0.5),
     ("keycap*", "button ?", "keycap on its stem", 170.0),
     ("keycap*", "trigger switch", "keycap on its stem", 170.0),
 )
