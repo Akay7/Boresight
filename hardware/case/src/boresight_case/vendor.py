@@ -67,7 +67,10 @@ ESP32_MODULE = 3.3  # the ESP32-S module and its shield, on the back
 ESP32_MODULE_LEN = 25.5  # from the antenna end
 ESP32_BACK = 2.0  # the regulator and PSRAM on the back, at the 5V end
 ESP32_HEADER_ROW_Y = 11.43  # rows at +-0.45 in
-ESP32_HEADER_Z0 = -18.9  # lowest pin, 2.54 mm pitch upward
+# Pin 1 from the board's 5V end: 4.7 mm in the datasheet's pinout drawing, by
+# the pins' own pitch, and 3.8 to 5.3 mm in six published KiCad footprints.
+ESP32_PIN1 = 4.7
+ESP32_HEADER_Z0 = ESP32_PIN1 - ESP32_H / 2  # lowest pin, 2.54 mm pitch upward
 ESP32_HEADER_PLASTIC = 2.5
 ESP32_PIN_LEN = 6.0
 DUPONT_LEN = 14.5  # housing, from the header plastic outward

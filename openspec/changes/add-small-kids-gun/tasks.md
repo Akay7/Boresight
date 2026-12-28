@@ -139,6 +139,10 @@
 - [x] 9.2 Measure the room for the camera's view, a finger, a thumb, the USB cable and the front sight in `boresight-case check --small`. Verify a planted fault for each is caught.
 - [x] 9.3 Lengthen the trigger opening from 14.9 to 17 mm ahead of the keycap, the cable and the guard moved forward with it, and raise the sight above the hammer. Verify that every check passes at 0.25 and 0.35 mm clearance.
 
+## 10. The board's pins where they are
+
+- [x] 10.1 Put the ESP32-CAM's first pin 4.7 mm from its 5V end, as the datasheet's drawing has it (3.8 to 5.3 mm in six published footprints), not 1.35 mm. Deepen the wiring bay for the header and bring the capacitor nearer the pins. Verify a test of the pins' place, and that every gun's checks pass.
+
 ## Workflow follow-up
 
 - A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.

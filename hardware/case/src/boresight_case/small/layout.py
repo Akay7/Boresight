@@ -182,13 +182,13 @@ LENS_FRONT_X = OV2640_BACK_X + OV2640_BODY_T + OV2640_LENS_L
 VIEW_SPARE_DEG = 15.0  # the nose keeps this far out of the picture, each way
 # The wiring bay behind the board: the header pins and their joints. Its
 # sides stop short of the board's edges, which rest on lips behind them.
-BAY = (-14.0, BOARD_BACK_X, 12.95, -26.5, -2.5)  # x0, x1, half-width, z0, z1
+BAY = (-14.0, BOARD_BACK_X, 12.95, -28.3, -2.5)  # x0, x1, half-width, z0, z1
 
 # The capacitor across the board's 5V and GND, in a pocket behind the bay:
 # it lies crosswise, partly in each half, its legs toward the right one,
 # where those two pins are.
 CAP_D, CAP_L = 8.0, 13.0
-CAP_X, CAP_Z = -19.75, -6.75  # its axis
+CAP_X, CAP_Z = -19.5, -6.8  # its axis
 CAP_Y0 = -8.0  # the end its legs leave from: near the pins, so they reach
 CAP_LEG_D = 0.6  # datasheet: 0.6 mm legs on an 8 mm can
 CAP_LEG = 1.75  # each leg from the axis: 3.5 mm between them
@@ -259,7 +259,7 @@ CABLE_PATH = [
     (grip_mid_x(-54.25), -54.25),
     (-13.2, -54.25),
     (-13.2, -33.0),
-    (-11.5, -27.0),
+    (-12.0, -29.0),
 ]
 
 # Two wells round the cable, on its straight run up the grip: hot glue in

@@ -122,12 +122,6 @@ matches = [
 ]
 
 [[fault]]
-id = "board-plug-path"
-what = "The board lead's plug scrapes the nose's roof by 0.4 mm on its way onto the ESP32-CAM."
-guns = ["modular esp32-cam_*"]
-matches = [{ check = "motion", parts = ["hub plug", "nose-esp32-cam"] }]
-
-[[fault]]
 id = "button-panel-path"
 what = "The Start and Select buttons hit the receiver's wall as their panel slides in."
 guns = ["modular *_buttons*"]
