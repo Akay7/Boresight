@@ -1200,12 +1200,24 @@ above:
     idf.py set-target esp32
     idf.py -p /dev/ttyUSB0 flash monitor
 
+**Without ESP-IDF**, build in its container and write the result with
+[esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/),
+which `uvx` fetches for the one run:
+
+    cd firmware/boresight-cam
+    tools/idf.sh device build            # needs Docker or Podman
+    cd build
+    uvx esptool -p /dev/ttyUSB0 --chip esp32 write-flash @flash_args
+
+This too keeps the settings stored on the board. The warnings about
+deprecated options are harmless.
+
 The ESP32-CAM has no USB port: flash through a 3.3 V USB-serial adapter.
 Four wires carry power and serial, with TX and RX crossed over, and a
 jumper from IO0 to the GND beside it starts the board in its bootloader.
 Remove the jumper and press RST to run what you flashed. An adapter that
 shows up as `/dev/ttyACM0` rather than `/dev/ttyUSB0` needs that port in
-the command above.
+the commands above.
 
 ![Flashing wiring: the adapter's 5V and GND to the board's 5V and GND on the 5V side, its TX to U0R and RX to U0T on the 3V3 side, and IO0 jumpered to the GND beside it](firmware/boresight-cam/docs/flashing.svg)
 
@@ -1213,6 +1225,10 @@ the command above.
   EN pin, so the jumper does their job.
 - VCC is an output: never feed power into it.
 - If the board does not answer, move the GND wire to another GND pin.
+- On an adapter made for the ESP-01, with a socket for that module, the
+  labels are usually the module's own pins: TX is then where the board's
+  U0T goes and RX where its U0R goes, not crossed. If esptool cannot
+  connect with the jumper on and RST pressed, swap the two wires.
 - If the adapter has no 5V pin, wire its 3.3 V to the board's **3V3**
   pin instead, and check every wire before plugging the adapter in.
   That is enough to flash, but not to run: an ESP-01 adapter's 3.3 V
