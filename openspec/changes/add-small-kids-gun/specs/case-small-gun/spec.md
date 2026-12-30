@@ -284,9 +284,23 @@ side, at rest and pressed, and at least 0.4 mm under it when pressed.
   0.4 mm past its end
 - **THEN** the sweep touches no printed part
 
+### Requirement: Printed caps can replace the keycaps
+The small gun SHALL come with two optional printed parts that push onto the
+stem of an MX switch: a trigger with a curved blade, and a side button at most
+16 mm wide, used twice. Each SHALL print without support, SHALL clear the
+switch's housing when pressed, and SHALL have the same room in the gun as a
+keycap. The gun SHALL still take bought keycaps.
+
+#### Scenario: Printed caps in the gun
+- **WHEN** each printed cap is swept through its switch's travel in the
+  closed gun
+- **THEN** it keeps the keycaps' room to both halves
+
 ### Requirement: One command builds the small gun
 `boresight-case build-small`, given an optional configuration file for the printer settings, SHALL write:
 - both halves as STL and 3MF;
+- a printed trigger and a printed side button for the MX switches, each in a
+  file of its own;
 - a parts list with the wiring table and the assembly order;
 - an exploded drawing.
 
@@ -294,8 +308,8 @@ side, at rest and pressed, and at least 0.4 mm under it when pressed.
 
 #### Scenario: Building it
 - **WHEN** a user runs `boresight-case build-small --out dist`
-- **THEN** `dist/small-esp32-cam/` holds the two halves, the parts list
-  and the drawing
+- **THEN** `dist/small-esp32-cam/` holds the two halves, the printed caps,
+  the parts list and the drawing
 
 #### Scenario: With the library
 - **WHEN** `boresight-case build --all` runs

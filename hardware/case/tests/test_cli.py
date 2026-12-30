@@ -64,7 +64,12 @@ def test_build_small_writes_the_halves_the_parts_list_and_the_drawing(tmp_path, 
     f.write_text('[build]\nboard = "pi-zero-2w"\n[printer]\nclearance = 0.3\n')
     assert main(["build-small", str(f), "--out", str(tmp_path)]) == 0
     out = tmp_path / "small-esp32-cam"
-    for name in ("small-left", "small-right"):
+    for name in (
+        "small-left",
+        "small-right",
+        "small-trigger-mx",
+        "small-side-button-mx",
+    ):
         for ext in (".stl", ".3mf"):
             assert (out / "parts" / f"{name}{ext}").is_file()
         lo = load_mesh_file(out / "parts" / f"{name}.stl").bounding_box()

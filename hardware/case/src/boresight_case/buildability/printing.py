@@ -160,6 +160,11 @@ def _described(kind: float, height: float, size: float, x: float, y: float) -> s
     return f"is only about {max(size, 0.01):.2f} mm thick, {where}"
 
 
+def faults(part: m3.Manifold) -> list[str]:
+    """What stops one part, as it lies on the bed, from printing alone."""
+    return [_described(*f) for f in _inspect(id(part), part)]
+
+
 @check("printing")
 def printing(case: Case) -> list[Finding]:
     """Every printed part prints as it is exported, with no support."""

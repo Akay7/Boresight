@@ -264,6 +264,72 @@ def test_a_well_too_near_the_sides_edge_is_caught(monkeypatch):
     assert [p.parts for p in found] == [("button B",)]
 
 
+# -- 19 printed caps in place of keycaps --------------------------------------------
+
+
+def test_the_printed_caps_print_without_support_and_have_room():
+    from boresight_case.small import caps
+
+    assert S.printed_caps(gun(), meshes()) == []
+    for name, shape in caps.shapes().items():
+        lying = to_manifold(caps.oriented(name, shape))
+        assert len(lying.decompose()) == 1
+
+
+def test_the_printed_caps_go_on_the_stem_and_clear_the_housing():
+    from boresight_case.small import caps
+    from boresight_case.vendor import MX_ABOVE, MX_STEM_TOP, MX_TRAVEL
+
+    # The stem's cross, at its thickest, and the hole in the housing round it.
+    x0 = MX_STEM_TOP - caps.CROSS_LEN
+    cross = to_manifold(box(x0, MX_STEM_TOP, -0.65, 0.65, -2.05, 2.05)) + to_manifold(
+        box(x0, MX_STEM_TOP, -2.05, 2.05, -0.58, 0.58)
+    )
+    way_in = to_manifold(box(-1, 30, -2.75, 2.75, -3.6, 3.6))
+    housing = to_manifold(box(0, MX_ABOVE, -7.8, 7.8, -7.8, 7.8)) - way_in
+    for name, shape in caps.shapes().items():
+        cap = to_manifold(shape)
+        assert intersection_volume(cap, cross) == 0.0, name
+        # Snug: the thicker arm has 0.1 mm to spare, which a print closes.
+        turned = cross.scale([1, 1.12, 1.0])
+        assert intersection_volume(cap, turned) > 0.0, name
+        pressed = cap.translate([-MX_TRAVEL, 0, 0])
+        assert intersection_volume(pressed, housing) == 0.0, name
+        assert pressed.min_gap(housing, 5.0) >= 0.09, name
+
+
+def test_the_side_button_fits_the_first_wells_too():
+    """They were 18.5 mm square."""
+    from boresight_case.small import caps
+
+    assert max(caps.BUTTON) <= 18.5 - 2 * 1.2
+
+
+def test_the_printed_trigger_is_within_reach():
+    from boresight_case.small import caps
+
+    shape, _ = caps.placed(caps.shapes())["keycap"]
+    level = to_manifold(box(-60, 0, -1, 1, L.KEY_Z - 0.5, L.KEY_Z + 0.5))
+    face = (to_manifold(shape) ^ level).bounding_box()[3]
+    assert L.REACH[0] <= face - L.grip_back_x(L.KEY_Z) <= L.REACH[1]
+    assert L.HOLE_FRONT_X - face >= 17.0
+
+
+def test_a_printed_cap_too_big_or_hanging_is_caught():
+    from boresight_case.small import caps
+
+    shapes = caps.shapes()
+    big = {
+        **shapes,
+        caps.SIDE_BUTTON: shapes[caps.SIDE_BUTTON] + box(12, 14, -7, 7, -9.5, 9.5),
+    }
+    found = {p.parts for p in S.printed_caps(gun(), meshes(), big)}
+    assert {("keycap A",), ("keycap B",)} <= found
+    hung = {**shapes, caps.TRIGGER: shapes[caps.TRIGGER] + box(16, 40, -3, 3, 1, 3.3)}
+    found = S.printed_caps(gun(), meshes(), hung)
+    assert ("printing", (caps.TRIGGER,)) in {(p.check, p.parts) for p in found}
+
+
 # -- 6.3 ledges ---------------------------------------------------------------------
 
 

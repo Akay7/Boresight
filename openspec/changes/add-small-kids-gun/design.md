@@ -114,6 +114,11 @@ x −75.
   and the well's mouth is the print's first layers, which spread. The
   well's floor is 0.5 mm below the pressed cap's skirt. A cap 17.4 mm above the plate stands 2.2 mm out, which makes the
   gun 36 mm wide there and 34 mm elsewhere.
+- Printed caps can take the keycaps' place (`small/caps.py`): a trigger blade
+  6.6 mm wide that prints on its side, flush with its boss, and a 16 × 14 mm
+  side button that prints on its face. Neither has a skirt round the housing:
+  each starts 0.5 mm above the housing's top when pressed. Only the boss,
+  5.3 × 6.6 mm, goes into the switch, whose hole takes 5.5 × 7.2.
 - The switch's plate is 1.5 mm of the left half, right at the seam. The
   switch's body and pins lie wholly in a pocket in the right
   half, and the wires come to the pins inside that pocket.

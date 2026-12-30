@@ -591,7 +591,9 @@ At 17.4 mm it stands 2.2 mm out of the side; the lowest, at 14.6 mm, sits
     uv run boresight-case build-small my-printer.toml --out dist   # only [printer] is read
 
 This writes `dist/small-esp32-cam/`: `parts/small-left.stl` and
-`parts/small-right.stl` (3MF beside each), `bom.md` and `bom.csv` with the
+`parts/small-right.stl`, the optional printed caps
+`parts/small-trigger-mx.stl` and `parts/small-side-button-mx.stl` (3MF beside
+each), `bom.md` and `bom.csv` with the
 wiring table, and `exploded.svg`. `build --all` writes it too, so it is in
 the CI artifact.
 
@@ -761,6 +763,13 @@ dirt out.
   there stops the trigger too.
 - Once glued, the gun is sealed: a fault, or a damaged cable, means a
   new pair of halves.
+- Instead of buying keycaps you can print them: `small-trigger-mx.stl` once,
+  a curved trigger, and `small-side-button-mx.stl` twice. They push onto the
+  stem of an MX switch. The trigger's tip points down and forward, and the
+  side button's long side lies along the gun. Try each on a loose switch
+  first: it must go on by hand, stay on, and come back up when pressed. Scrape
+  a tight slot with a knife tip; a drop of glue holds a loose cap, but keep it
+  out of the switch.
 - The gun is not for children under 3: a keycap can be pulled off and
   swallowed. An older child should use it with an adult nearby, on a
   cable no longer than needed.

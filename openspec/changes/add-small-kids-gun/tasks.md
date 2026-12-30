@@ -184,6 +184,10 @@
 
 - [x] 18.1 Widen the side wells from 0.25 to 0.9 mm round the keycap and leave 0.5 mm under it when pressed. Verify with a check that asks for this room, with a planted fault for a tight well and for a shallow one, that both halves still print without support, and that the wires' grooves keep a wall to the wells.
 
+## 19. Printed caps for the switches
+
+- [x] 19.1 Add a printed trigger and a smaller printed side button for the MX switches, each in its own file, written by `build-small`. Verify that they print without support, take the stem, clear the housing and both halves through the whole travel, and that a cap too big and one that hangs are caught.
+
 ## Workflow follow-up
 
 - A separate firmware and server change gives the spare buttons actions and allows IO15 as a button pin.

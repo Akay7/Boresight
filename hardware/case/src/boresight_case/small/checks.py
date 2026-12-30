@@ -4,17 +4,18 @@ Problems, empty when the gun passes, and names what to change."""
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import manifold3d as m3
 import numpy as np
+from build123d import Part
 
 from boresight_case import checks as C
 from boresight_case.checks import Problem
 from boresight_case.geom import box, cylinder
 from boresight_case.mesh import intersection_volume, to_manifold
 from boresight_case.optics import view_frustum
-from boresight_case.small import body, paths
+from boresight_case.small import body, caps, paths
 from boresight_case.small import layout as L
 from boresight_case.small.assembly import LEFT, RIGHT, SmallGun
 from boresight_case.vendor import (
@@ -268,20 +269,7 @@ def cap_room(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
     closed = _closed(m)
     out = []
     for name, d in KEYCAPS.items():
-        cap = m[name]
-        across = [i for i in range(3) if d[i] == 0]
-        moved = []
-        for k in range(9):
-            t = MX_TRAVEL * k / 8
-            for i in across:
-                for s in (1, -1):
-                    v = [t * c for c in d]
-                    v[i] += s * L.CAP_ROOM
-                    moved.append(cap.translate(v))
-        moved.append(cap.translate([(MX_TRAVEL + L.CAP_ROOM_UNDER) * c for c in d]))
-        if intersection_volume(sum(moved, m3.Manifold()), closed) > (
-            C.INTERFERENCE_TOLERANCE
-        ):
+        if _crowded(m[name], d, closed):
             detail = f"has less than {L.CAP_ROOM} mm round it, or "
             detail += f"{L.CAP_ROOM_UNDER} mm under it when pressed"
             out.append(Problem("cap room", (name,), detail))
@@ -293,6 +281,44 @@ def cap_room(gun: SmallGun, m: Mapping[str, m3.Manifold]) -> list[Problem]:
         if (around.translate([x, z]) - outer).area() > 0.01:
             detail = "comes within 1 mm of the side's edge"
             out.append(Problem("cap room", (f"button {name}",), detail))
+    return out
+
+
+def _crowded(cap: m3.Manifold, d: Sequence[float], closed: m3.Manifold) -> bool:
+    """Whether a cap pressed along `d` comes nearer the body than its room."""
+    across = [i for i in range(3) if d[i] == 0]
+    moved = [cap.translate([(MX_TRAVEL + L.CAP_ROOM_UNDER) * c for c in d])]
+    for k in range(9):
+        t = MX_TRAVEL * k / 8
+        for i in across:
+            for s in (1, -1):
+                v = [t * c for c in d]
+                v[i] += s * L.CAP_ROOM
+                moved.append(cap.translate(v))
+    room = sum(moved, m3.Manifold())
+    return intersection_volume(room, closed) > C.INTERFERENCE_TOLERANCE
+
+
+def printed_caps(
+    gun: SmallGun,
+    m: Mapping[str, m3.Manifold],
+    shapes: Mapping[str, Part] | None = None,
+) -> list[Problem]:
+    """The printed trigger and side button print without support, and have
+    the same room in the gun as the keycaps they replace."""
+    from boresight_case.buildability.printing import faults
+
+    shapes = shapes if shapes is not None else caps.shapes()
+    closed = _closed(m)
+    out = []
+    for name, shape in shapes.items():
+        lying = to_manifold(caps.oriented(name, shape))
+        out += C.bed_fit(name, lying, gun.printer.volume)
+        out += [Problem("printing", (name,), f) for f in faults(lying)]
+    for name, (shape, d) in caps.placed(shapes).items():
+        if _crowded(to_manifold(shape), d, closed):
+            detail = f"printed, has less than {L.CAP_ROOM} mm of room"
+            out.append(Problem("cap room", (name,), detail))
     return out
 
 
@@ -513,6 +539,7 @@ def everything(
         trigger_bears(gun, m)
         + travel(gun, m)
         + cap_room(gun, m)
+        + printed_caps(gun, m)
         + buttons(gun, m)
         + view(gun, m)
     )

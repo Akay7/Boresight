@@ -15,7 +15,7 @@ from boresight_case.buildability import registry
 from boresight_case.buildability.plans.small import STEPS, case
 from boresight_case.config import Printer
 from boresight_case.export import write_mesh
-from boresight_case.small import checks
+from boresight_case.small import caps, checks
 from boresight_case.small.assembly import (
     CONSUMABLES,
     LEFT,
@@ -53,6 +53,15 @@ NOTES = (
         "stops the trigger too."
     ),
     (
+        "Instead of buying keycaps you can print them: `small-trigger-mx.stl` once, "
+        "a curved trigger, and `small-side-button-mx.stl` twice. They push onto the "
+        "stem of an MX switch. The trigger's tip points down and forward, and the "
+        "side button's long side lies along the gun. Try each on a loose switch "
+        "first: it must go on by hand, stay on, and come back up when pressed. Scrape "
+        "a tight slot with a knife tip; a drop of glue holds a loose cap, but keep it "
+        "out of the switch."
+    ),
+    (
         "Once glued, the gun is sealed: a fault, or a damaged cable, means a new pair "
         "of halves."
     ),
@@ -72,6 +81,8 @@ COLOURS = (
     "and wood-fill can clog a 0.4 mm one: use a hardened nozzle, of the size the "
     "wood-fill's maker asks for. Keep a PLA gun out of hot cars and direct sun."
 )
+
+CAP_SETTINGS = "PETG or PLA, 4 perimeters, 100% infill, 0.12 to 0.16 mm layers"
 
 # What the steps use that does not stay in the gun.
 TOOLS = (
@@ -115,6 +126,11 @@ def markdown(gun: SmallGun) -> str:
             f"| `{name}` | `parts/{name}.stl` | 1 | {part.material} (or PLA, below), "
             f"{part.perimeters} perimeters, {part.infill}% infill; lying on its "
             "outer side, as exported, no supports |"
+        )
+    for name, count in caps.COUNT.items():
+        out.append(
+            f"| `{name}` | `parts/{name}.stl` | {count} | optional, in place of the "
+            f"keycaps: {CAP_SETTINGS}; as exported, no supports |"
         )
     out += [
         "",
@@ -170,6 +186,9 @@ def csv_text(gun: SmallGun) -> str:
                 f"{part.material}, {part.perimeters} perimeters, {part.infill}% infill",
             ]
         )
+    for name, count in caps.COUNT.items():
+        spec = f"optional, in place of a keycap: {CAP_SETTINGS}"
+        out.writerow(["print", name, count, spec])
     for k, n in sorted(_bought_counts(gun).items()):
         out.writerow(["buy", k, n, VENDOR[k].spec])
     for w in gun.wires:
@@ -215,6 +234,8 @@ def build_small(printer: Printer, out: Path) -> Path:
     parts.mkdir(exist_ok=True)
     for name, part in gun.printed.items():
         write_mesh(part.oriented(), parts / name)
+    for name, shape in caps.shapes().items():
+        write_mesh(caps.oriented(name, shape), parts / name)
     (out / "bom.md").write_text(markdown(gun))
     (out / "bom.csv").write_text(csv_text(gun))
     (out / "exploded.svg").write_text(exploded_svg(gun))
