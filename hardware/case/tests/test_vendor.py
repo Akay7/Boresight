@@ -46,3 +46,16 @@ def test_the_esp32_cams_header_rows_name_every_pin_the_plugs_use():
 
     assert esp32_plug_pins("hub") == ("5V", "GND", "IO12", "IO13", "IO15", "IO14")
     assert esp32_plug_pins("debug") == ("IO0", "GND", "VCC", "U0R", "U0T", "GND")
+
+
+def test_the_esp32_cams_pins_are_where_real_boards_have_them():
+    """Pin 1 is 4.7 mm from the 5V end in the datasheet's drawing, and 3.8 to
+    5.3 mm in six published footprints; it was once put at 1.35 mm."""
+    from boresight_case import vendor as V
+
+    for row in (1, -1):
+        zs = [V.esp32_pin_position(row, n)[2] for n in range(1, 9)]
+        assert 4.5 <= zs[0] + V.ESP32_H / 2 <= 5.3
+        assert 16.9 <= V.ESP32_H / 2 - zs[-1] <= 18.5
+        assert abs(zs[-1] - zs[0] - 7 * 2.54) < 1e-6
+    assert 2 * V.ESP32_HEADER_ROW_Y == 22.86

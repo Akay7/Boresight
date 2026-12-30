@@ -5,9 +5,10 @@ by one pydantic model, so a value is validated the same way whether it
 came from the settings file, an environment variable, a command-line
 flag or the phone:
 
-- `[server]`, `[markers]`, `[detection]` and `[recording]` are read at
-  startup only: the address, token and TLS, the marker layout, the
-  tracker's thresholds and the recording window. Edited by hand.
+- `[server]`, `[markers]`, `[detection]`, `[recording]` and `[buttons]`
+  are read at startup only: the address, token and TLS, the marker
+  layout, the tracker's thresholds, the recording window and what the
+  gun's side buttons do. Edited by hand.
 
 - `[tuning]` shapes how aim feels: the one-euro filter's `min_cutoff`
   and `beta` (`one_euro.py`), the dropout hold window (`aim_hold.py`)
@@ -42,7 +43,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from boresight.detect import (
     COARSE_BACKOFF_FRAMES,
@@ -50,6 +51,7 @@ from boresight.detect import (
     FULL_PASS_EVERY_FRAMES,
     TrackerOptions,
 )
+from boresight.keys import NONE, RIGHT_CLICK, button_action
 from boresight.layout_source import DEFAULT_SPEC
 from boresight.netaccess import DEFAULT_HOST, DEFAULT_PORT
 from boresight.recording import DEFAULT_RECORD_MAX_BYTES, DEFAULT_RECORD_SECONDS
@@ -180,6 +182,22 @@ class RecordingOptions(BaseModel):
     max_mb: float = Field(DEFAULT_RECORD_MAX_BYTES / (1024 * 1024), ge=0.0, le=65536.0)
 
 
+class ButtonOptions(BaseModel):
+    """What the gun's buttons beside the trigger do on this PC."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    a: str = RIGHT_CLICK
+    # Nothing until it is set: a key pressed by surprise types into
+    # whatever window has the focus.
+    b: str = NONE
+
+    @field_validator("a", "b")
+    @classmethod
+    def _known_action(cls, value: str) -> str:
+        return button_action(value)
+
+
 class Settings(BaseModel):
     # Unknown top-level tables are someone else's.
     model_config = ConfigDict(frozen=True, extra="ignore")
@@ -189,6 +207,7 @@ class Settings(BaseModel):
     detection: DetectionOptions = Field(default_factory=DetectionOptions)
     recording: RecordingOptions = Field(default_factory=RecordingOptions)
     tuning: Tuning = Field(default_factory=Tuning)
+    buttons: ButtonOptions = Field(default_factory=ButtonOptions)
     view: ViewPreferences = Field(default_factory=ViewPreferences)
 
 
@@ -222,6 +241,8 @@ CLI_FLAGS: dict[str, str] = {
     "detection.tracked": "--tracked-detection",
     "recording.seconds": "--record-seconds",
     "recording.max_mb": "--record-max-mb",
+    "buttons.a": "--button-a",
+    "buttons.b": "--button-b",
 }
 
 

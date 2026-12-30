@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import sys
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from boresight.keys import KEYS, Key
 from boresight.one_euro import OneEuroFilter
 
 ABS_MAX = 32767
@@ -55,6 +57,7 @@ DEFAULT_REL_SCALE = 0.0
 # matter here.
 BORESIGHT_CURSOR_PRODUCT_ID = 0xB051
 BORESIGHT_TRIGGER_PRODUCT_ID = 0xB052
+BORESIGHT_KEYBOARD_PRODUCT_ID = 0xB053
 
 
 class CursorBackend(Protocol):
@@ -62,6 +65,12 @@ class CursorBackend(Protocol):
     def click(self) -> None: ...
     def press(self) -> None: ...
     def release(self) -> None: ...
+
+    # The right mouse button, independent of the primary one. Only the
+    # platform backends have it, not what wraps them: a side button is
+    # held on the backend itself (`buttons.py`), as the trigger is.
+    def press_right(self) -> None: ...
+    def release_right(self) -> None: ...
 
     # Nothing is aiming any more: the dropout hold has run out, or the
     # session that had the cursor has gone. The next move_absolute()
@@ -162,6 +171,9 @@ class UinputCursorBackend:
                 ecodes.BTN_TOOL_PEN,
                 ecodes.BTN_TOUCH,
                 ecodes.BTN_STYLUS,
+                # The right click: a pen's second button is one under
+                # X11, XWayland and KDE, the first a middle click.
+                ecodes.BTN_STYLUS2,
             ],
         }
         try:
@@ -249,6 +261,8 @@ class UinputCursorBackend:
         self._last_position: tuple[float, float] | None = None
         # The tip is down: a press() landed while the pen was hovering.
         self._held = False
+        # So is the pen's right button, likewise.
+        self._right_held = False
 
         # Proximity -- the pen hovering -- is what makes the cursor
         # follow the reported coordinate. It starts out, is entered by
@@ -346,10 +360,11 @@ class UinputCursorBackend:
     def idle(self) -> None:
         # Out of proximity: the cursor stops following this pen, and
         # whatever it hovered over gets its proximity out. Not while the
-        # tip is down -- that would end a drag the trigger is still
-        # holding; the next idle() after release() lifts it instead.
+        # tip or the right button is down -- that would end what the
+        # player is still holding; the next idle() after the release
+        # lifts it instead.
         with self._lock:
-            if not self._in_proximity or self._held:
+            if not self._in_proximity or self._held or self._right_held:
                 return
             self._device.write(self._ecodes.EV_KEY, self._ecodes.BTN_TOOL_PEN, 0)
             self._device.syn()
@@ -401,6 +416,24 @@ class UinputCursorBackend:
             self._device.syn()
             self._held = False
 
+    def press_right(self) -> None:
+        # The pen's own button, not BTN_RIGHT on the relative device, and
+        # only while the pen hovers: both for press()'s reasons.
+        with self._lock:
+            if not self._in_proximity or self._right_held:
+                return
+            self._device.write(self._ecodes.EV_KEY, self._ecodes.BTN_STYLUS2, 1)
+            self._device.syn()
+            self._right_held = True
+
+    def release_right(self) -> None:
+        with self._lock:
+            if not self._right_held:
+                return
+            self._device.write(self._ecodes.EV_KEY, self._ecodes.BTN_STYLUS2, 0)
+            self._device.syn()
+            self._right_held = False
+
     def displays(self) -> list:
         from boresight.displays import list_linux_displays
 
@@ -419,9 +452,124 @@ class UinputCursorBackend:
         # is neither left pressed nor left hovering from the
         # compositor's point of view.
         self.release()
+        self.release_right()
         self.idle()
         self._device.close()
         self._relative_device.close()
+
+
+class KeyboardBackend(Protocol):
+    """Presses and releases keys by their name in `keys.KEYS`."""
+
+    def press(self, name: str) -> None: ...
+    def release(self, name: str) -> None: ...
+    def close(self) -> None: ...
+
+
+class HeldKeys:
+    """What every `KeyboardBackend` shares: which keys are down.
+
+    A platform adds `_send`. A key already down is not pressed again, and
+    closing lets go of whatever is left.
+    """
+
+    def __init__(self) -> None:
+        self._down: set[str] = set()
+
+    def _send(self, key: Key, down: bool) -> None:
+        raise NotImplementedError
+
+    def press(self, name: str) -> None:
+        if name not in self._down:
+            self._send(KEYS[name], True)
+            self._down.add(name)
+
+    def release(self, name: str) -> None:
+        if name in self._down:
+            self._send(KEYS[name], False)
+            self._down.remove(name)
+
+    def close(self) -> None:
+        for name in sorted(self._down):
+            self.release(name)
+
+
+def default_keyboard_backend(platform: str | None = None) -> KeyboardBackend:
+    """The keyboard for the platform this runs on, as
+    `default_cursor_backend` is its cursor."""
+    platform = sys.platform if platform is None else platform
+    if platform.startswith("linux"):
+        return UinputKeyboardBackend()
+    if platform == "win32":
+        from boresight.inject_win32 import Win32KeyboardBackend
+
+        return Win32KeyboardBackend()
+    if platform == "darwin":
+        from boresight.inject_darwin import QuartzKeyboardBackend
+
+        return QuartzKeyboardBackend()
+    raise CursorBackendUnavailable(f"no keyboard backend for {platform}")
+
+
+class UinputKeyboardBackend(HeldKeys):
+    """A virtual keyboard on Linux uinput.
+
+    A device of its own: keys on the pen would change what udev and
+    libinput take the pen for.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        try:
+            from evdev import UInput, ecodes
+        except ImportError as exc:  # pragma: no cover - platform guard
+            raise CursorBackendUnavailable(
+                "evdev is not available (uinput backend requires Linux)"
+            ) from exc
+        # udev tags a device as a keyboard only if it has every code from
+        # 1 to 31, which is a few more than the keys that have names here.
+        codes = {key.linux for key in KEYS.values()} | set(range(1, 32))
+        try:
+            self._device = UInput(
+                {ecodes.EV_KEY: sorted(codes)},
+                name="boresight-keyboard",
+                product=BORESIGHT_KEYBOARD_PRODUCT_ID,
+            )
+        except OSError as exc:
+            raise CursorBackendUnavailable(
+                "Could not open /dev/uinput for the keyboard that the gun's "
+                "buttons press ([buttons] in the settings file)."
+            ) from exc
+        self._ecodes = ecodes
+
+    def _send(self, key: Key, down: bool) -> None:
+        self._device.write(self._ecodes.EV_KEY, key.linux, int(down))
+        self._device.syn()
+
+    def close(self) -> None:
+        super().close()
+        self._device.close()
+
+
+class FakeKeyboardBackend(HeldKeys):
+    """Records keys instead of touching a real device. Test-only."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.events: list[tuple[str, bool]] = []
+        self.closed = False
+
+    @property
+    def down(self) -> set[str]:
+        return set(self._down)
+
+    def _send(self, key: Key, down: bool) -> None:
+        name = next(name for name, known in KEYS.items() if known is key)
+        self.events.append((name, down))
+
+    def close(self) -> None:
+        super().close()
+        self.closed = True
 
 
 class SmoothingCursorBackend:
@@ -517,6 +665,8 @@ class FakeCursorBackend:
         self.clicks: int = 0
         self.presses: int = 0
         self.releases: int = 0
+        self.right_presses: int = 0
+        self.right_releases: int = 0
         self.idles: int = 0
         # The display last chosen with `show_on`, if any.
         self.display = None
@@ -537,6 +687,12 @@ class FakeCursorBackend:
     def release(self) -> None:
         self.releases += 1
 
+    def press_right(self) -> None:
+        self.right_presses += 1
+
+    def release_right(self) -> None:
+        self.right_releases += 1
+
     def idle(self) -> None:
         self.idles += 1
 
@@ -552,22 +708,22 @@ class FakeCursorBackend:
         self.display = display
 
 
-class TriggerHold:
-    """The primary button, shared by every session that can hold it.
+class ActionHold:
+    """Something held down, shared by everyone who can hold it.
 
     One backend serves every connected client, so one button does too:
-    it goes down when the first session holds it and up when the last
-    one lets go. Each session releases only its own hold -- its `up`,
-    its disconnect or its going silent never lifts a button another
-    session is still holding.
+    it goes down when the first owner holds it and up when the last one
+    lets go. Each owner releases only its own hold -- its `up`, its
+    disconnect or its going silent never lifts what another is still
+    holding.
 
-    Owners are compared by identity; the server uses each session's
-    stats object. Kept out of the backend itself, which has no idea
-    which session a call comes from.
+    Owners are compared by identity. Kept out of the backend itself,
+    which has no idea who a call comes from.
     """
 
-    def __init__(self, backend: CursorBackend) -> None:
-        self._backend = backend
+    def __init__(self, press: Callable[[], None], release: Callable[[], None]) -> None:
+        self._press = press
+        self._release = release
         # id -> owner. The owner itself is kept so its id cannot be
         # reused by another object while it holds. Owners need not be
         # hashable (the server's are dataclasses).
@@ -585,7 +741,7 @@ class TriggerHold:
         if id(owner) in self._holders:
             return False
         if not self._holders:
-            self._backend.press()
+            self._press()
         self._holders[id(owner)] = owner
         return True
 
@@ -595,8 +751,17 @@ class TriggerHold:
             return False
         del self._holders[id(owner)]
         if not self._holders:
-            self._backend.release()
+            self._release()
         return True
+
+
+class TriggerHold(ActionHold):
+    """The primary button, held by sessions: the server uses each
+    session's stats object as the owner."""
+
+    def __init__(self, backend: CursorBackend) -> None:
+        super().__init__(backend.press, backend.release)
+        self._backend = backend
 
     def click(self) -> None:
         # With the button already held by someone, a tap would lift it

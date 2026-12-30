@@ -123,6 +123,26 @@ static void test_a_down_names_its_frame(void)
     CHECK(bp_format_trigger_down(tiny, sizeof tiny, 1234.5) == -1);
 }
 
+static void test_side_button_messages(void)
+{
+    char buffer[96];
+    char tiny[16];
+
+    CHECK(bp_format_button(buffer, sizeof buffer, "a", true) > 0);
+    CHECK(strcmp(buffer, "{\"type\":\"button\",\"button\":\"a\","
+                         "\"state\":\"down\"}") == 0);
+    CHECK(bp_format_button(buffer, sizeof buffer, "b", false) > 0);
+    CHECK(strcmp(buffer, "{\"type\":\"button\",\"button\":\"b\","
+                         "\"state\":\"up\"}") == 0);
+    CHECK(bp_format_button_down(buffer, sizeof buffer, "b", 86400000.125) > 0);
+    CHECK(strcmp(buffer, "{\"type\":\"button\",\"button\":\"b\","
+                         "\"state\":\"down\",\"frame_ms\":86400000.125}") == 0);
+    CHECK(bp_format_button_down(buffer, sizeof buffer, "a", 0.0 / 0.0) == -1);
+    CHECK(bp_format_button_down(buffer, sizeof buffer, "a", 1.0 / 0.0) == -1);
+    CHECK(bp_format_button(tiny, sizeof tiny, "a", true) == -1);
+    CHECK(bp_format_button_down(tiny, sizeof tiny, "a", 1234.5) == -1);
+}
+
 /* --- Debouncer --------------------------------------------------------- */
 
 typedef struct {
@@ -263,8 +283,9 @@ static void test_only_the_free_pins_take_a_button(void)
 {
     CHECK(bp_button_gpio_allowed(13));
     CHECK(bp_button_gpio_allowed(14));
+    CHECK(bp_button_gpio_allowed(15));
 
-    const int reserved[] = {-1, 0, 1, 2, 3, 4, 12, 15, 16, 32, 33, 34, 39, 40};
+    const int reserved[] = {-1, 0, 1, 2, 3, 4, 12, 16, 32, 33, 34, 39, 40};
     for (size_t i = 0; i < sizeof reserved / sizeof reserved[0]; i++) {
         CHECK(!bp_button_gpio_allowed(reserved[i]));
     }
@@ -384,6 +405,7 @@ int main(void)
     test_hello_without_a_known_size_omits_it();
     test_hello_refuses_what_it_cannot_encode();
     test_rtt_and_trigger_messages();
+    test_side_button_messages();
     test_a_down_names_its_frame();
     test_a_clean_press_is_one_event();
     test_bounce_on_both_edges_is_one_event();

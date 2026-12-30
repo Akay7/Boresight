@@ -178,7 +178,7 @@ def _read_3mf(path: Path) -> tuple[np.ndarray, np.ndarray]:
         with zipfile.ZipFile(path) as z:
             model = next(n for n in z.namelist() if n.lower().endswith(".model"))
             root = ET.fromstring(z.read(model))
-    except (zipfile.BadZipFile, StopIteration, ET.ParseError):
+    except zipfile.BadZipFile, StopIteration, ET.ParseError:
         raise MeshError(f"{path.name}: not a readable 3MF file") from None
     all_v: list[np.ndarray] = []
     all_t: list[np.ndarray] = []

@@ -59,6 +59,18 @@ The two profiles build into `build/` and `build-emulator/` from separate
 configuration. The emulator's `sdkconfig` lives inside `build-emulator/`,
 so building it never touches the device's.
 
+To write the device build to a board, wire it as under
+[Build and flash](#build-and-flash-with-esp-idf-installed), then, from the
+host:
+
+    cd build
+    uvx esptool -p /dev/ttyUSB0 --chip esp32 write-flash @flash_args
+
+`tools/idf.sh` cannot do this itself: it does not pass the serial port into
+the container. `flash_args` is written by the build and lists the four
+parts and their offsets. NVS is not among them, so stored settings survive.
+esptool warns that the options in it are deprecated, which is harmless.
+
 A board's Wi-Fi network, server address and port, and token are not
 build settings: they are set in
 [setup mode](../../README.md#setup-mode) and stored on the board, so no
@@ -89,8 +101,9 @@ swaps in three things and nothing else:
   ESP32-CAM sees it (`tests/fixtures/esp32cam_video/`), served in order,
   repeating, through the real capture, pacing and send path;
 - Wi-Fi: QEMU's emulated Ethernet;
-- the trigger pin: console commands. Type `press`, `release` or `click` in
-  the emulator's console; they feed the real debouncer and send path.
+- the button pins: console commands. Type `press`, `release` or `click` in
+  the emulator's console for the trigger, or `press a`, `release b` and so
+  on for a side button; they feed the real debouncer and send path.
 
 Type `setup` to restart into setup mode, which a board enters with the
 trigger held at power-on (the console only starts after that). With no
@@ -109,7 +122,7 @@ that is the loopback of the machine running QEMU, so a server bound to
     uv run python -m boresight.server --port 7391 --token emulator-token
 
 The boot log says it is an emulator build, and so does the version it sends
-in `hello` (`0.1.0+emulator`), so the server can never mistake it for a
+in `hello` (`0.2.0+emulator`), so the server can never mistake it for a
 board. Quit QEMU with Ctrl-A X.
 
 `BORESIGHT_EMULATOR_BUILD=build tools/run-emulator.sh` boots the *device*
@@ -141,7 +154,8 @@ device restarts into `ota_1`, resets, and comes back on `ota_0` with
 (the second line from the repository root). It boots the emulator image
 against the real server with a recording cursor backend, so nothing moves
 your mouse, and checks: identification and streaming, with every solved
-position one the same frames replay to; trigger press and release; a
+position one the same frames replay to; trigger and side button press and
+release; a
 server restart, with a press made while it was down never replayed; a
 refused token reported and not retried within the 30 s back-off; and setup
 mode, where an invalid submission stores nothing and names the field, the
@@ -193,6 +207,10 @@ no EN pin, so the jumper does their job.
 
 - VCC is an output: never feed power into it.
 - If the board does not answer, move the GND wire to another GND pin.
+- On an adapter made for the ESP-01, with a socket for that module, the
+  labels are usually the module's own pins: TX is then where the board's
+  U0T goes and RX where its U0R goes, not crossed. If esptool cannot
+  connect with the jumper on and RST pressed, swap the two wires.
 - If the adapter has no 5V pin, wire its 3.3 V to the board's **3V3**
   pin instead, and check every wire before plugging the adapter in.
   That is enough to flash, but not to run: an ESP-01 adapter's 3.3 V

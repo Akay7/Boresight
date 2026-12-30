@@ -5,7 +5,7 @@
  *   wifi        station mode, reconnect with back-off
  *   camera      OV2640 with exposure and gain pinned
  *   link        the frame socket: connect, hello, send, telemetry
- *   buttons     debounced push buttons and their actions
+ *   buttons     debounced push buttons, reported as they go down and up
  */
 #pragma once
 
@@ -142,8 +142,10 @@ bool buttons_valid(void);
 esp_err_t buttons_start(void);
 
 #if CONFIG_BORESIGHT_EMULATOR
-/* Emulator only: sets a button's level in place of reading its pin. */
-void buttons_inject(size_t index, bool pressed);
+/* Emulator only: sets a button's level in place of reading its pin.
+ * `button` is a side button's name, or NULL for the trigger; false if
+ * there is no such button. */
+bool buttons_inject(const char *button, bool pressed);
 /* Emulator only: reads press, release and click from the console. */
 void console_start(void);
 #endif
@@ -159,9 +161,10 @@ uint32_t link_session_id(void);
 esp_err_t link_send_frame(double client_ms, const uint8_t *jpeg, size_t length,
                           uint32_t timeout_ms);
 esp_err_t link_send_text(const char *text, uint32_t timeout_ms);
-/* The trigger's `down`, naming the last frame sent on this connection so
- * the server fires at that frame's aim; the plain `down` before any. */
-esp_err_t link_send_trigger_down(uint32_t timeout_ms);
+/* A side button's `down`, or the trigger's if `button` is NULL, naming the
+ * last frame sent on this connection so the server fires at that frame's
+ * aim; the plain `down` before any. */
+esp_err_t link_send_down(const char *button, uint32_t timeout_ms);
 /* Sends anything the receive side queued (the round-trip report). Called
  * from the capture task, never from the socket's own event handler. */
 void link_service(void);

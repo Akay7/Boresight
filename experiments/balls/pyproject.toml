@@ -1,0 +1,39 @@
+[project]
+name = "boresight-balls"
+version = "0.1.0"
+description = "Experiment: aim with a gun that carries coloured balls, seen by a laptop's webcam"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    # The cursor and the one-euro filter, and OpenCV and NumPy through it;
+    # the overlay extra is Qt, for the test window.
+    "boresight[overlay]",
+    # The camera, voice trigger and shots of the bare-hand experiment.
+    "boresight-hand",
+    # Fits the gun's pose and the calibration.
+    "scipy>=1.18",
+]
+
+[project.scripts]
+boresight-balls = "boresight_balls.app:main"
+
+[dependency-groups]
+dev = ["pytest>=9.2"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/boresight_balls"]
+
+[tool.uv.sources]
+boresight = { path = "../..", editable = true }
+boresight-hand = { path = "../hand", editable = true }
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]

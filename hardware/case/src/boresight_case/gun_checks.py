@@ -19,6 +19,10 @@ from boresight_case.mesh import to_manifold
 # (their crush tubes take its clamp), the covers and the collars.
 PORT_PARTS = ("receiver", "barrel", "grip", "rear-cap", "camera-pi", "nose-")
 ANTENNA_CLEARANCE = 10.0
+# The Pi's antenna lies between its own HDMI and USB sockets, 2 mm from its
+# processor: their plugs are where the board puts them, and the heatsink sits
+# as far off as it can.
+NEAR_THE_PI_ANTENNA = {"HDMI plug": 0.0, "USB plug": 0.0, "heatsink": 5.0}
 
 
 def _crossed(name: str, a: Assembly) -> bool:
@@ -53,7 +57,8 @@ def bolt_clearance(
 
 
 def antenna(a: Assembly, meshes: Mapping[str, m3.Manifold]) -> list[Problem]:
-    """No metal part within 10 mm of the board's PCB antenna."""
+    """No metal part within 10 mm of the board's PCB antenna, but for those
+    the board itself puts nearer."""
     from boresight_case import layout as L
     from boresight_case.keepouts import antenna_solids
     from boresight_case.parts import kits
@@ -67,7 +72,14 @@ def antenna(a: Assembly, meshes: Mapping[str, m3.Manifold]) -> list[Problem]:
     metal = {
         b.label: meshes[b.label] for b in a.bought if b.vendor.metal and b.label != own
     }
-    problems = too_close(f"{board} antenna", zone, metal, ANTENNA_CLEARANCE, "antenna")
+    allowed = NEAR_THE_PI_ANTENNA if board == "pi-zero-2w" else {}
+    problems = []
+    for label, solid in metal.items():
+        needs = allowed.get(label, ANTENNA_CLEARANCE)
+        if needs > 0:
+            problems += too_close(
+                f"{board} antenna", zone, {label: solid}, needs, "antenna"
+            )
     return [
         Problem("antenna", (p.parts[0], board, "antenna zone"), p.detail)
         for p in problems

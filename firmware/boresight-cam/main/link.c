@@ -291,7 +291,7 @@ esp_err_t link_send_frame(double client_ms, const uint8_t *jpeg, size_t length,
     return result;
 }
 
-esp_err_t link_send_trigger_down(uint32_t timeout_ms)
+esp_err_t link_send_down(const char *button, uint32_t timeout_ms)
 {
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) {
         return ESP_ERR_TIMEOUT;
@@ -301,13 +301,20 @@ esp_err_t link_send_trigger_down(uint32_t timeout_ms)
         /* Formatted under the same lock the frame send holds, so the frame
          * named is one this connection really sent. Before any frame, or
          * if the stamp will not format, the plain `down` fires in place. */
-        char named[80];
-        const char *text = BP_TRIGGER_DOWN_MESSAGE;
-        if (s_frame_sent &&
-            bp_format_trigger_down(named, sizeof named, s_last_frame_ms) > 0) {
-            text = named;
+        char text[96];
+        int length = -1;
+        if (s_frame_sent) {
+            length = button == NULL
+                         ? bp_format_trigger_down(text, sizeof text, s_last_frame_ms)
+                         : bp_format_button_down(text, sizeof text, button,
+                                                 s_last_frame_ms);
         }
-        int sent = esp_websocket_client_send_text(s_client, text, (int)strlen(text),
+        if (length < 0) {
+            length = button == NULL
+                         ? snprintf(text, sizeof text, "%s", BP_TRIGGER_DOWN_MESSAGE)
+                         : bp_format_button(text, sizeof text, button, true);
+        }
+        int sent = esp_websocket_client_send_text(s_client, text, length,
                                                   pdMS_TO_TICKS(timeout_ms));
         result = sent < 0 ? ESP_FAIL : ESP_OK;
     }

@@ -38,11 +38,16 @@ static int finish(int written, size_t size)
     return (written < 0 || (size_t)written >= size) ? -1 : written;
 }
 
+/* Written so NaN fails the test: printf would spell it "nan", which is not
+ * JSON. The bound also keeps infinities out. */
+static bool usable_stamp(double frame_ms)
+{
+    return frame_ms > -1e15 && frame_ms < 1e15;
+}
+
 int bp_format_trigger_down(char *out, size_t size, double frame_ms)
 {
-    /* Written so NaN fails the test: printf would spell it "nan", which is
-     * not JSON. The bound also keeps infinities out. */
-    if (!(frame_ms > -1e15 && frame_ms < 1e15)) {
+    if (!usable_stamp(frame_ms)) {
         return -1;
     }
     /* Three decimals: the header carries sub-millisecond precision, and
@@ -51,6 +56,28 @@ int bp_format_trigger_down(char *out, size_t size, double frame_ms)
                            "{\"type\":\"trigger\",\"state\":\"down\","
                            "\"frame_ms\":%.3f}",
                            frame_ms),
+                  size);
+}
+
+int bp_format_button(char *out, size_t size, const char *name, bool down)
+{
+    return finish(snprintf(out, size,
+                           "{\"type\":\"button\",\"button\":\"%s\","
+                           "\"state\":\"%s\"}",
+                           name, down ? "down" : "up"),
+                  size);
+}
+
+int bp_format_button_down(char *out, size_t size, const char *name,
+                          double frame_ms)
+{
+    if (!usable_stamp(frame_ms)) {
+        return -1;
+    }
+    return finish(snprintf(out, size,
+                           "{\"type\":\"button\",\"button\":\"%s\","
+                           "\"state\":\"down\",\"frame_ms\":%.3f}",
+                           name, frame_ms),
                   size);
 }
 
@@ -122,8 +149,9 @@ bool bp_button_gpio_allowed(int gpio)
 {
     /* With the SD slot unused, 13 and 14 are the only pins that are not
      * the camera, PSRAM (16), UART (1, 3), the flash LED (4), the status
-     * LED (33), or a boot strap (0, 2, 12, 15). */
-    return gpio == 13 || gpio == 14;
+     * LED (33), or a boot strap (0, 2, 12, 15). 15 is a strap that does no
+     * harm: held low at boot it only silences the ROM's own messages. */
+    return gpio == 13 || gpio == 14 || gpio == 15;
 }
 
 /* --- Reconnect back-off ------------------------------------------------ */

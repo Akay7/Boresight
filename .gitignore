@@ -2,6 +2,9 @@
 __pycache__/
 dist/
 
+# Working drawings and pictures made along the way: local only.
+artifacts/
+
 # CMake build output for the optional native components -- never
 # committed, rebuilt on demand (see native/vulkan_overlay/README.md).
 native/*/build/

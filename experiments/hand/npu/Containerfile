@@ -1,0 +1,18 @@
+# What AMD's Ryzen AI runtime expects around it: Ubuntu 24.04, Python 3.12
+# and AMD's XRT. The runtime itself is not in the image; install.sh puts it
+# in a directory that is mounted. Built by install.sh, with AMD's packages
+# next to this file.
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+COPY *.deb /debs/
+# --force-depends: AMD's packages ask for build tools and kernel headers,
+# which running a model does not need.
+RUN apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends \
+      python3.12 python3.12-venv libpython3.12t64 libncurses6 libgomp1 libboost-filesystem1.83.0 \
+      libboost-program-options1.83.0 \
+      ca-certificates procps >/dev/null \
+ && { dpkg --force-depends -i /debs/*-base.deb /debs/*-npu.deb /debs/*-amdxdna.deb \
+      || true; } \
+ && test -e /opt/xilinx/xrt/lib/libxrt_driver_xdna.so.2 \
+ && rm -rf /debs /var/lib/apt/lists/*

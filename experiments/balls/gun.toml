@@ -1,0 +1,16 @@
+# An example: three balls on a gun about 25 cm long. Copy it and change it
+# to your own. All lengths are in millimetres.
+
+# The colours: red, orange, yellow, green, cyan, blue, purple or magenta.
+balls = ["green", "blue", "magenta"]
+# The ball at the muzzle. The others are further back, out to the sides.
+muzzle = "green"
+# The diameter of a ball. A table tennis ball is 40 mm.
+ball_mm = 40
+
+# Between the centres of every two balls. The easy way to measure: from the
+# left edge of one ball to the left edge of the other.
+[distances]
+green-blue = 236
+green-magenta = 236
+blue-magenta = 140

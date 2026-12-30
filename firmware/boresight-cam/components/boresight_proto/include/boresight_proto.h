@@ -61,6 +61,14 @@ extern const char BP_TRIGGER_UP_MESSAGE[];
  * timestamp that is not finite is refused (-1): send the plain `down`. */
 int bp_format_trigger_down(char *out, size_t size, double frame_ms);
 
+/* A side button going down or up, by the name the server knows it by. What
+ * it does is the server's setting, so no message says. A server that
+ * predates side buttons ignores these. The `down` with a frame is the
+ * trigger's, for a button the server makes a right click. */
+int bp_format_button(char *out, size_t size, const char *name, bool down);
+int bp_format_button_down(char *out, size_t size, const char *name,
+                          double frame_ms);
+
 int bp_format_hello(char *out, size_t size, const char *version, int width,
                     int height);
 int bp_format_rtt(char *out, size_t size, double ms);

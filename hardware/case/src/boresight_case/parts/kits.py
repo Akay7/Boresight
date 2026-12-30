@@ -32,8 +32,9 @@ from boresight_case.geom import NEG_X, X, Y, Z, box, cylinder, teardrop, union
 from boresight_case.interfaces import Fit, Port, carrier_plate
 from boresight_case.joints import barrel_port, pi_pegs, picam_pegs
 from boresight_case.model import Bought, Module, Printed, bought
-from boresight_case.optics import view_frustum
+from boresight_case.optics import FOV_MARGIN_DEG, view_frustum
 from boresight_case.vendor import (
+    CAMERA_GAP,
     DUPONT_LEN,
     ESP32_H,
     ESP32_HEADER_PLASTIC,
@@ -44,14 +45,18 @@ from boresight_case.vendor import (
     ESP32_SD,
     ESP32_W,
     LIGHT_GUIDE_LEN,
+    M3_CLEAR,
     MICRO_USB_90,
     OV2640_BODY,
     OV2640_BODY_T,
     OV2640_LENS_D,
     OV2640_LENS_L,
+    OV2640_RING_D,
+    OV2640_RING_L,
     PI_PORTS,
     PICAM,
     PICAM_BOARD,
+    PICAM_HOLES,
     PICAM_PCB,
     esp32_pin_position,
     pi_header_pin,
@@ -65,6 +70,7 @@ SLEEVE_UP = X  # printed standing on its rear end
 
 # -- the Pi camera module ------------------------------------------------------------
 
+LUG_Z = (2.6, 9.7)  # the sled's lug, between the camera's two pairs of holes
 PICAM_PCB_FRONT_X = L.PICAM_PCB_BACK_X + PICAM_PCB
 FLANGE = (MUZZLE, MUZZLE + L.FLANGE_T)
 FLANGE_SIZE = (L.BODY_W - 1.0, L.BODY_H - 1.0)
@@ -80,19 +86,24 @@ BOARD_BACK_X = MUZZLE + L.NOSE_BOARD_BACK  # 124
 NOSE_FRONT = MUZZLE + L.NOSE_LEN  # 136
 FRONT_PLATE_T = 2.5
 LENS_Y, LENS_Z = ESP32_LENS[0], -ESP32_LENS[1]  # the board turned antenna-down
-OV2640_BACK_X = BOARD_BACK_X + ESP32_PCB + ESP32_SD + 0.3  # on the micro-SD slot
+OV2640_BACK_X = BOARD_BACK_X + ESP32_PCB + ESP32_SD + CAMERA_GAP  # foam, card slot
 LENS_FRONT_X = OV2640_BACK_X + OV2640_BODY_T + OV2640_LENS_L
+# The board's camera side has parts at its very edges from here to here, from
+# its 5V end; and its back, small parts beside the module down to PRONG_TOP_Z.
+EDGE_BARE_TO, EDGE_BARE_FROM = 3.2, 33.0
+PRONG_TOP_Z = -13.2
+GUIDE_BACK = 2.9  # the light guide's axis, behind the board
 # The debug board: a piece of perfboard screwed up under the nose's top,
 # carrying the debug socket and the BOOT button, which come out through
 # the top, and the capacitor hung under it, well clear of the antenna.
-DEBUG_BOARD = (MUZZLE + 12.75, -2.5)  # its centre, x and y
+DEBUG_BOARD = (MUZZLE + 11.0, -2.5)  # its centre, x and y
 DEBUG_BOARD_Z = L.IN_HALF_H - 8.5  # its top face: the socket stands on it
-SOCKET_X = (MUZZLE + 5.0, MUZZLE + 5.0 + 6 * 2.54)
+SOCKET_X = (MUZZLE + 3.25, MUZZLE + 3.25 + 6 * 2.54)
 SOCKET_Y = -1.5
-BOOT_AT = (MUZZLE + 12.0, -6.5)  # x, y
-DEBUG_SCREW = (MUZZLE + 12.0, 2.6)
+BOOT_AT = (MUZZLE + 10.25, -6.5)  # x, y
+DEBUG_SCREW = (MUZZLE + 10.25, 2.6)
 CAPACITOR = (
-    MUZZLE + 5.0,
+    MUZZLE + 3.25,
     0.0,
     DEBUG_BOARD_Z - 1.6 - 1.0 - 3.0 - 4.2,
 )  # under the screw head
@@ -108,12 +119,24 @@ def lens_centre(camera: str) -> tuple[float, float, float]:
     return (picam_lens_front(camera), 0.0, 0.0)
 
 
-def frustum(camera: str, length: float = 60.0, muzzle: float = MUZZLE) -> Part:
+# The nose keeps this far out of the ESP32-CAM's picture, each way: its camera
+# is held only by its pocket, and may sit half a millimetre or 2 degrees askew.
+NOSE_VIEW_SPARE_DEG = 14.0
+
+
+def frustum(
+    camera: str,
+    length: float = 60.0,
+    muzzle: float = MUZZLE,
+    margin_deg: float = FOV_MARGIN_DEG,
+) -> Part:
     """The camera's view, from its lens out to `length` past the gun's front
     (the nose's, or the muzzle's)."""
     centre = lens_centre(camera)
     front = NOSE_FRONT if camera == "ov2640" else FLANGE[1]
-    shape = view_frustum(camera, centre, front - centre[0] + length)
+    shape = view_frustum(
+        camera, centre, front - centre[0] + length, margin_deg=margin_deg
+    )
     return Location((muzzle - MUZZLE, 0, 0)) * shape
 
 
@@ -126,9 +149,25 @@ def _aperture(cameras: tuple[str, ...]) -> Part:
 # -- the Pi kit ----------------------------------------------------------------------
 
 
+def _upper_posts(fit: Fit) -> tuple[Part, Part]:
+    """The camera's upper pegs stand right in the muzzle's upper bolt's way:
+    each gets a post round the bolt, on the tenon's side wall, up to 1 mm
+    short of the camera's board. Returns the posts and the bolt's way."""
+    bx, bz = PORT.bolt_x, L.PORT_BOLT_Z[0]
+    z = max(hz for _, hz in PICAM_HOLES)
+    wall = L.IN_HALF_W - fit.clearance - L.WALL + 0.1
+    posts = union(
+        box(PICAM_PCB_FRONT_X + 1.0, FLANGE[0] + 0.01, s * 8.5, s * wall, z - 4, z + 4)
+        for s in (1, -1)
+    )
+    return posts, teardrop(
+        (bx, -wall - 1, bz), Y, M3_CLEAR / 2 + 0.2, 2 * wall + 2, MODULE_UP
+    )
+
+
 def _picam_module(fit: Fit) -> Part:
     """The tenon in the muzzle port, the front plate on the muzzle, and the
-    camera's four standoffs back from the plate."""
+    camera's four pegs back from the plate."""
     tenon = PORT.tenon(fit, MODULE_UP, root=False)
     fw, fh = FLANGE_SIZE
     flange = box(*FLANGE, -fw / 2, fw / 2, -fh / 2, fh / 2)
@@ -137,7 +176,8 @@ def _picam_module(fit: Fit) -> Part:
     room = box(
         PICAM_PCB_FRONT_X, FLANGE[0] + 0.01, -housing, housing, -housing, housing
     )
-    return tenon + flange + pegs - room - _aperture(tuple(PICAM))
+    posts, bolt = _upper_posts(fit)
+    return tenon + flange + (pegs + posts - bolt) - room - _aperture(tuple(PICAM))
 
 
 def picam_location() -> Location:
@@ -163,8 +203,8 @@ def _sled(fit: Fit) -> Part:
     # Beside the camera's back parts, between its upper and lower pegs.
     y0 = PICAM_BOARD[1] - 1.9
     bore = L.IN_HALF_W - c - L.WALL  # past the port's mouth, only inside the tenon
-    lug = box(x1 - 4.0, x1 - c + 0.01, y0, face + 0.01, -3.0, 5.5)
-    tip = box(x1 - c, L.PICAM_PCB_BACK_X - c, y0, bore - 0.05, -3.0, 5.5)
+    lug = box(x1 - 4.0, x1 - c + 0.01, y0, face + 0.01, *LUG_Z)
+    tip = box(x1 - c, L.PICAM_PCB_BACK_X - c, y0, bore - 0.05, *LUG_Z)
     return plate + pegs + lug + tip
 
 
@@ -244,6 +284,7 @@ def pi_kit(fit: Fit, camera: str) -> Module:
     from boresight_case.vendor import PI_SOC
 
     sx, sy, _ = PI_SOC
+    sy += 2.5  # off its middle, away from the antenna at the port edge
     soc_top = L.PI_PCB_Y - 1.4 - 3.3
     m.add(
         bought(
@@ -318,20 +359,32 @@ def _nose(fit: Fit) -> Part:
     )
     # The tenon's root fuses it to the body behind the muzzle face.
     collar = PORT._root(fit)
-    # The board's stops: ribs in front of its edges, and under and over it.
+    # The board's stops: ribs in front of its edges, where it has no parts there
+    # (its two ends), guides beside its edges, and stops under and over it.
     bx = BOARD_BACK_X + ESP32_PCB + c
-    stops = (
-        union(
-            box(
-                bx,
-                bx + 2.0,
-                s * (ESP32_W / 2 - 1.0),
-                s * (hw - t + 0.01),
-                -hh + t,
-                hh - t,
-            )
-            for s in (1, -1)
+    front = NOSE_FRONT - FRONT_PLATE_T + 0.01
+    ends = (
+        (ESP32_H / 2 - EDGE_BARE_TO, hh - t),
+        (-hh + t, ESP32_H / 2 - EDGE_BARE_FROM),
+    )
+    ribs = [
+        box(bx, front, s * (ESP32_W / 2 - 1.0), s * (hw - t + 0.01), z0, z1)
+        for s in (1, -1)
+        for z0, z1 in ends
+    ]
+    guides = [
+        box(
+            BOARD_BACK_X - 0.5,
+            front,
+            s * (ESP32_W / 2 + c),
+            s * (hw - t + 0.01),
+            -hh + t,
+            hh - t,
         )
+        for s in (1, -1)
+    ]
+    stops = (
+        union([*ribs, *guides])
         + box(
             BOARD_BACK_X - 3.0,
             bx + 2.0,
@@ -369,7 +422,12 @@ def _nose(fit: Fit) -> Part:
         LENS_Z - s,
         LENS_Z + s,
     )
-    lens = cylinder((OV2640_BACK_X, LENS_Y, LENS_Z), X, OV2640_LENS_D / 2 + c, 20)
+    # It sits on its body's corners, round the ring its lens is in.
+    at = (OV2640_BACK_X, LENS_Y, LENS_Z)
+    ring_l = OV2640_BODY_T + OV2640_RING_L + 2 * c
+    lens = cylinder(at, X, OV2640_LENS_D / 2 + c, 20) + cylinder(
+        at, X, OV2640_RING_D / 2 + c, ring_l
+    )
     # The camera's flat cable leaves the pocket's bottom, down the board's
     # front to its connector at the antenna end.
     fpc = box(
@@ -402,7 +460,7 @@ def _nose(fit: Fit) -> Part:
         pocket,
         lens,
         fpc,
-        _aperture(("ov2640",)),
+        frustum("ov2640", 5.0, margin_deg=NOSE_VIEW_SPARE_DEG),
         _top_openings(fit),
         PORT.tenon_cuts(MODULE_UP),
         boss_cuts,
@@ -424,6 +482,15 @@ def _top_openings(fit: Fit) -> Part:
         top - L.WALL - 0.5,
         top + 0.5,
     )
+    # Its body, where the muzzle joint's root would touch it.
+    socket = socket + box(
+        sx0 - c,
+        sx1 + c,
+        SOCKET_Y - 1.27 - c,
+        SOCKET_Y + 1.27 + c,
+        18.0,
+        DEBUG_BOARD_Z + 8.6,
+    )
     bx, by = BOOT_AT
     boot = teardrop((bx, by, top - L.WALL - 0.5), Z, 2.0 + c, L.WALL + 1, MODULE_UP)
     gx, gy, gz = led_point()
@@ -432,13 +499,16 @@ def _top_openings(fit: Fit) -> Part:
 
 
 def led_point() -> tuple[float, float, float]:
-    return board_point(ESP32_RED_LED)
+    """Where the light guide's tip stands: behind the red LED, clear of the
+    regulator above it. The tip is cut at 45 degrees, facing the LED."""
+    _, y, z = board_point(ESP32_RED_LED)
+    return (BOARD_BACK_X - GUIDE_BACK, y, z)
 
 
 def _sleeve(fit: Fit) -> Part:
     """The retainer sleeve: a ring inside the nose's tenon with the bolts'
     crush tubes, and two prongs forward along its lower side walls to the
-    board's back, beside the header rows."""
+    board's back at its antenna end, below its parts."""
     c = fit.clearance
     t = L.WALL
     ow = L.IN_W - 2 * c - 2 * t - 2 * c  # inside the nose's tenon
@@ -458,7 +528,7 @@ def _sleeve(fit: Fit) -> Part:
     )
     back = BOARD_BACK_X - c
     prongs = union(
-        box(x1 - 0.01, back, s * (ow / 2 - w), s * ow / 2, -oh / 2, -4.0)
+        box(x1 - 0.01, back, s * (ow / 2 - w), s * ow / 2, -oh / 2, PRONG_TOP_Z)
         for s in (1, -1)
     )
     holes = union(b.hole(-30, 30, SLEEVE_UP) for b in PORT.bolts)
@@ -522,8 +592,7 @@ def esp32_kit(fit: Fit) -> Module:
     m.fit("nose-esp32-cam", "nut, debug board screw")
     m.add(bought("capacitor", Location(CAPACITOR), "capacitor", "nose"))
     gx, gy, gz = led_point()
-    m.add(bought("light-guide", Location((gx, gy, gz + 1.0)), "light guide", "nose"))
-    m.fit("ESP32-CAM", "light guide")  # it stands on the LED, among the board's parts
+    m.add(bought("light-guide", Location((gx, gy, gz - 0.9)), "light guide", "nose"))
     return m
 
 

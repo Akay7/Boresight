@@ -16,7 +16,7 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from build123d import Part
+from build123d import Axis, Part, fillet
 
 from boresight_case.geom import X, Y, Z, box, cylinder, union
 
@@ -52,9 +52,12 @@ class VendorPart:
 
 # -- ESP32-CAM ---------------------------------------------------------------
 
-ESP32_W = 27.0  # across (y)
-ESP32_H = 40.5  # tall (z); antenna at +z
+ESP32_W = 27.4  # across (y): 27.0 on drawings, 27.3 on a board measured by hand
+# Tall (z); antenna at +z. Boards are 40.0 to 40.5 mm: pockets take the longest,
+# and places on the board are measured from its 5V end.
+ESP32_H = 40.5
 ESP32_PCB = 1.6
+ESP32_CORNER = 2.8  # the corners' radius
 # From the datasheet's pinout drawing and photos (AZ-Delivery, AI-Thinker
 # model): the front carries the micro-SD slot at the 5V/3V3 end with the
 # camera folded over it, the camera's connector and the white flash LED at
@@ -62,14 +65,37 @@ ESP32_PCB = 1.6
 # antenna at the end away from the micro-SD slot, the regulator and PSRAM
 # at the 5V end, and the header pins.
 ESP32_SD = 2.0  # the micro-SD slot on the front, under the camera
+ESP32_SD_HALF_W = 7.7  # its shell is a little off the middle
 ESP32_SD_LEN = 15.5  # from the 5V end
 ESP32_MODULE = 3.3  # the ESP32-S module and its shield, on the back
 ESP32_MODULE_LEN = 25.5  # from the antenna end
 ESP32_BACK = 2.0  # the regulator and PSRAM on the back, at the 5V end
 ESP32_HEADER_ROW_Y = 11.43  # rows at +-0.45 in
-ESP32_HEADER_Z0 = -18.9  # lowest pin, 2.54 mm pitch upward
+# Pin 1 from the board's 5V end: 4.7 mm in the datasheet's pinout drawing, by
+# the pins' own pitch, and 3.8 to 5.3 mm in six published KiCad footprints.
+ESP32_PIN1 = 4.7
+ESP32_HEADER_Z0 = ESP32_PIN1 - ESP32_H / 2  # lowest pin, 2.54 mm pitch upward
 ESP32_HEADER_PLASTIC = 2.5
 ESP32_PIN_LEN = 6.0
+# The header's solder joints on the camera side: about 1.4 mm on most boards,
+# 2.4 mm on one that was photographed.
+ESP32_JOINT = 2.4
+# The other parts that stand near the board's edges, as (y0, y1, from the 5V
+# end, to, height): measured on the maker's drawing and three photos, to about
+# 0.3 mm. On the back, then on the camera side.
+ESP32_RESET = (6.5, 9.6, 1.0, 5.2, 2.2)  # the reset button with its plunger
+ESP32_BACK_PARTS = (
+    ESP32_RESET,
+    (6.0, 9.3, 7.0, 12.4, 2.1),  # the yellow capacitor
+    (10.7, 12.0, 24.5, 31.8, 0.9),  # three small capacitors beside the module
+    (-9.9, 9.9, 15.0, 33.0, 0.6),  # the module's solder pads, both sides
+)
+ESP32_FRONT_LEN = 33.5  # beyond this the camera side is bare
+ESP32_FRONT_PARTS = (
+    (-13.2, -9.8, 27.9, 31.3, 1.9),  # the white flash LED
+    (-13.25, -9.9, 24.4, 27.3, 1.1),  # the transistor beside it
+    (9.9, 12.7, 24.4, 27.3, 1.1),  # and one on the other side
+)
 DUPONT_LEN = 14.5  # housing, from the header plastic outward
 DUPONT_BEND = 4.0  # the wires' bend beyond it
 # The header, by row and pin number from the 5V end (pin 1 at the lowest
@@ -89,11 +115,12 @@ ESP32_ANTENNA = (-1.0, 0.0, -9.0, 9.0, 14.25, 20.25)
 # frame (y, z), about 10 mm from the 5V end, as the pinout drawing shows it.
 # Its ribbon runs down the front to its connector, toward the antenna end.
 ESP32_LENS = (0.0, -10.2)
-# The red status LED (GPIO33) on the back by the reset button, and the
-# white flash LED (GPIO4) on the front at the antenna end, on the 3V3 side.
-# Positions are estimates until a board is measured.
-ESP32_RED_LED = (-1.0, 7.5, -15.0)
-ESP32_FLASH_LED = (ESP32_PCB + 0.8, -7.0, 15.5)
+# The red status LED (GPIO33) on the back between the yellow capacitor and the
+# module, and the white flash LED (GPIO4) on the front toward the antenna end,
+# on the 3V3 side. From the maker's drawing and photos; the white one is also
+# about 10 mm from the antenna end on a board measured by hand.
+ESP32_RED_LED = (-0.6, 3.6, 11.05 - ESP32_H / 2)
+ESP32_FLASH_LED = (ESP32_PCB + 0.8, -11.5, 29.8 - ESP32_H / 2)
 
 
 def esp32_pin_position(row: int, pin: int) -> tuple[float, float, float]:
@@ -117,10 +144,24 @@ def _esp32_cam() -> Part:
     -z, the antenna end at +z."""
     w, h = ESP32_W / 2, ESP32_H / 2
     pcb = box(0, ESP32_PCB, -w, w, -h, h)
-    sd = box(ESP32_PCB, ESP32_PCB + ESP32_SD, -7.0, 7.0, -h + 0.5, -h + ESP32_SD_LEN)
+    pcb = fillet(pcb.edges().filter_by(Axis.X), ESP32_CORNER)
+    s = ESP32_SD_HALF_W
+    sd = box(ESP32_PCB, ESP32_PCB + ESP32_SD, -s, s, -h, -h + ESP32_SD_LEN)
     front_parts = box(
-        ESP32_PCB, ESP32_PCB + 2.5, -w + 1, w - 1, -h + ESP32_SD_LEN, h - 1
+        ESP32_PCB,
+        ESP32_PCB + 2.5,
+        -w + 1,
+        w - 1,
+        -h + ESP32_SD_LEN,
+        -h + ESP32_FRONT_LEN,
     )
+    edge_parts = [
+        box(-high, 0, y0, y1, -h + z0, -h + z1)
+        for y0, y1, z0, z1, high in ESP32_BACK_PARTS
+    ] + [
+        box(ESP32_PCB, ESP32_PCB + high, y0, y1, -h + z0, -h + z1)
+        for y0, y1, z0, z1, high in ESP32_FRONT_PARTS
+    ]
     module = box(-ESP32_MODULE, 0, -9, 9, h - ESP32_MODULE_LEN, h)
     back_parts = box(-ESP32_BACK, 0, -8.5, 8.5, -h + 1, h - ESP32_MODULE_LEN)
     rows = []
@@ -138,25 +179,36 @@ def _esp32_cam() -> Part:
                 z1 - 0.95,
             )
         )
-    return union([pcb, sd, front_parts, module, back_parts, *rows])
+        joints = (ESP32_PCB, ESP32_PCB + ESP32_JOINT, y - 1.15, y + 1.15)
+        rows.append(box(*joints, z0 + 0.12, z1 - 0.12))
+    return union([pcb, sd, front_parts, module, back_parts, *edge_parts, *rows])
 
 
 # -- OV2640 camera (on the ESP32-CAM's short FPC) ------------------------------
 
-OV2640_BODY = 8.5
+# Measured on photos and a 3D model of it, to about 0.2 mm: the square body
+# (8.5 to 8.6 mm, 1.7 to 2.4 thick), the round ring on it that the lens screws
+# into, and the lens's barrel; 5.8 to 6.1 mm in all.
+OV2640_BODY = 8.6
 OV2640_BODY_T = 2.2
-OV2640_LENS_D = 7.0
-OV2640_LENS_L = 3.5
+OV2640_RING_D = 8.2
+OV2640_RING_L = 2.1
+OV2640_LENS_D = 7.4
+OV2640_LENS_L = 3.9  # from the body's front to the lens's, ring included
+# Behind it, over the card slot: 1 mm of soft foam, squeezed a little, that
+# keeps the camera forward on its seat.
+CAMERA_GAP = 0.8
 
 
 def _ov2640() -> Part:
     """Camera frame: lens axis along +x through y=0, z=0; the body's back at
-    x=0 and the lens front at x=5.7. The FPC leaves the body's -z edge."""
+    x=0 and the lens front at x=6.1. The FPC leaves the body's -z edge."""
     s = OV2640_BODY / 2
     body = box(0, OV2640_BODY_T, -s, s, -s, s)
+    ring = cylinder((OV2640_BODY_T, 0, 0), X, OV2640_RING_D / 2, OV2640_RING_L)
     lens = cylinder((OV2640_BODY_T, 0, 0), X, OV2640_LENS_D / 2, OV2640_LENS_L)
     fpc = box(0, 0.4, -4, 4, -s - 6, -s)
-    return union([body, lens, fpc])
+    return union([body, ring, lens, fpc])
 
 
 # -- Raspberry Pi Zero 2 W ---------------------------------------------------
@@ -171,12 +223,12 @@ PI_HOLE_D = 2.75
 PI_HEADER_PLASTIC = 2.5
 PI_HEADER_PIN_TOP = PI_PCB + 8.5
 PI_USB_DATA_X = 41.4
-PI_SOC = (30.0, 15.5, 14.0)  # centre x, centre y, size
-SD_CARD_PROTRUDE = 2.5
+PI_SOC = (27.4, 14.0, 14.0)  # centre x, centre y, size
+SD_CARD_PROTRUDE = 3.0
 PI_PORTS = {"hdmi": 12.4, "usb": PI_USB_DATA_X, "pwr": 54.0}  # centre x
-# The PCB antenna (Pi frame: x0, x1, y0, y1, z0, z1), in the corner by the
-# micro-SD end and the header. An estimate until a board is measured.
-PI_ANTENNA = (1.0, 9.0, 22.0, 29.0, -PI_BOTTOM, 1.4 + 1.0)
+# The PCB antenna (Pi frame: x0, x1, y0, y1, z0, z1), cut into the port edge
+# between the mini-HDMI and the USB sockets, whose plugs are always near it.
+PI_ANTENNA = (22.5, 33.0, 0.0, 5.0, 0.0, PI_PCB)
 
 
 # The Pi signal lead: one 1x10 housing on the header's odd pins 1-19.
@@ -237,14 +289,17 @@ def _pi_zero() -> Part:
 
 # -- Raspberry Pi Camera Modules 2 and 3 --------------------------------------
 
-PICAM_HOLES = ((-10.5, 7.5), (10.5, 7.5), (-10.5, -5.0), (10.5, -5.0))  # (y, z)
+# From the official drawings of both: one pair of holes beside the lens, the
+# other 12.5 mm from it, on the side away from the connector.
+PICAM_HOLES = ((-10.5, 12.4), (10.5, 12.4), (-10.5, -0.1), (10.5, -0.1))  # (y, z)
 PICAM_HOLE_D = 2.2
-PICAM_PCB = 1.0
-PICAM_BOARD = (-12.5, 12.5, -14.5, 9.5)  # y0, y1, z0, z1 about the lens axis
-# (lens housing square, height above the PCB, horizontal and vertical FOV)
+PICAM_PCB = 1.12
+PICAM_BOARD = (-12.5, 12.5, -9.46, 14.4)  # y0, y1, z0, z1 about the lens axis
+# (lens housing square, height above the PCB, horizontal and vertical FOV).
+# The CM2's drawing gives no height: 5 to 5.9 mm; the lowest needs most room.
 PICAM = {
-    "cm2": (8.5, 8.0, 62.2, 48.8),
-    "cm3": (11.0, 10.5, 66.0, 41.0),
+    "cm2": (8.5, 5.0, 62.2, 48.8),
+    "cm3": (11.0, 7.43, 66.0, 41.0),
 }
 
 
@@ -403,6 +458,12 @@ MX_ABOVE = 6.6  # housing above the plate's top face
 MX_STEM_TOP = 11.6  # stem top above the plate at rest
 MX_BELOW = 5.0
 MX_PINS = 3.3
+# Seen from the stem's side with the pins at the top, as the published
+# footprints have them: (to the right, up). Then the middle post, and the two
+# plastic legs that some switches have at its sides.
+MX_PIN_AT = ((-3.81, 2.54), (2.54, 5.08))
+MX_POST_D = 4.0
+MX_LEG_AT, MX_LEG_D = 5.08, 1.7
 MX_ACTUATION = 2.0
 MX_TRAVEL = 4.0
 
@@ -412,10 +473,56 @@ def _mx() -> Part:
     housing = box(0, MX_ABOVE, -7.8, 7.8, -7.8, 7.8)
     stem = box(MX_ABOVE, MX_STEM_TOP, -2.75, 2.75, -2.75, 2.75)
     below = box(-MX_PLATE - MX_BELOW, 0, -7.0, 7.0, -7.0, 7.0)
-    pins = box(
-        -MX_PLATE - MX_BELOW - MX_PINS, -MX_PLATE - MX_BELOW, -5.0, 5.0, -2.0, 4.0
+    # Under the body, up is +y here and right is -z.
+    end = -MX_PLATE - MX_BELOW - MX_PINS
+    pins = [
+        box(end, end + MX_PINS, up - 0.8, up + 0.8, -right - 0.8, -right + 0.8)
+        for right, up in MX_PIN_AT
+    ]
+    post = cylinder((end, 0, 0), X, MX_POST_D / 2, MX_PINS)
+    legs = [
+        cylinder((end, 0, s * MX_LEG_AT), X, MX_LEG_D / 2, MX_PINS) for s in (1, -1)
+    ]
+    return union([housing, stem, below, *pins, post, *legs])
+
+
+# A 1u keycap of the common Cherry profile: its skirt 18 mm square, its top
+# narrower, and its stem socket on the switch's stem.
+# A cap measured by hand has its top 17.43 mm above the plate; low ones (DSA,
+# XDA) about 14.6.
+KEYCAP_TOP = 17.43
+KEYCAP_TOP_LOW = 14.6
+KEYCAP_TOP_HIGH = 18.4  # the same cap, if it was measured from the lip's top
+# Its skirt comes down round the housing: pressed, 1 to 2 mm from the plate.
+KEYCAP_SKIRT = 1.0 + MX_TRAVEL  # above the plate, at rest
+KEYCAP = (18.0, 13.0, KEYCAP_TOP - KEYCAP_SKIRT)  # base square, top square, height
+
+
+def _keycap() -> Part:
+    """1u keycap: its skirt's bottom on x=0, its top face at x=KEYCAP[2],
+    centred on y=0, z=0 (the stem's axis), hollow where the switch's housing
+    stands in it at rest."""
+    from build123d import Plane, Rectangle, loft
+
+    base, top, h = KEYCAP
+    cap = loft(
+        [
+            Plane.YZ * Rectangle(base, base),
+            Plane.YZ.offset(h) * Rectangle(top, top),
+        ]
     )
-    return union([housing, stem, below, pins])
+    return cap - box(-1, MX_ABOVE - KEYCAP_SKIRT, -7.9, 7.9, -7.9, 7.9)
+
+
+# A USB cable cut for its power cores: the jacket, and a short piece of it
+# as its envelope (the gun lays the rest along its own path).
+# 24AWG power cores make it 4.3 to 4.7 mm; a phone's cable is often 3 to 4.
+USB_CABLE_D = 4.5
+
+
+def _usb_cable() -> Part:
+    """A 20 mm piece of the cable along +x from x=0, on its axis."""
+    return cylinder((0, 0, 0), X, USB_CABLE_D / 2, 20.0)
 
 
 MICRO = (20.0, 6.4, 10.2)  # length, thickness, height
@@ -596,9 +703,14 @@ def _micro_usb() -> Part:
     return tongue + head
 
 
+# Across and long. 1000 uF at 10 V comes 12 to 15 mm long at this width, and
+# also 10 mm wide, which does not fit.
+CAPACITOR = (8.0, 15.0)
+
+
 def _capacitor() -> Part:
     """470-1000 uF radial capacitor lying along +x from x=0."""
-    return cylinder((0, 0, 0), X, 4.0, 13.0)
+    return cylinder((0, 0, 0), X, CAPACITOR[0] / 2, CAPACITOR[1])
 
 
 def _heatsink() -> Part:
@@ -611,11 +723,11 @@ def _led5() -> Part:
     return cylinder((0, 0, -1.0), Z, 2.9, 1.0) + cylinder((0, 0, 0), Z, 2.5, 7.6)
 
 
-LIGHT_GUIDE_LEN = 12.0
+LIGHT_GUIDE_LEN = 20.0
 
 
 def _light_guide() -> Part:
-    """Clear 1.75 mm filament, 12 mm, along +z from z=0."""
+    """Clear 1.75 mm filament, along +z from z=0."""
     return cylinder((0, 0, 0), Z, 0.875, LIGHT_GUIDE_LEN)
 
 
@@ -733,8 +845,8 @@ VENDOR: dict[str, VendorPart] = {
             "esp32-cam",
             "AI-Thinker ESP32-CAM (27 x 40.5 mm) with header pins",
             "datasheet: AZ-Delivery ESP32-Cam datasheet, AI-Thinker model "
-            "(27 x 40.5 x 4.5 mm, pinout drawing, photos); part and LED "
-            "positions are estimates",
+            "(27 x 40.5 x 4.5 mm, pinout drawing, photos), and the maker's "
+            "dimension drawing; parts near the edges are to about 0.3 mm",
             _esp32_cam,
             metal=True,
         ),
@@ -836,7 +948,8 @@ VENDOR: dict[str, VendorPart] = {
         ),
         VendorPart(
             "capacitor",
-            "470-1000 uF 10 V radial electrolytic capacitor, up to 8 x 13 mm",
+            "470-1000 uF 10 V radial electrolytic capacitor, up to 8 x 15 mm, "
+            "legs at least 15 mm",
             "listing: 8 mm radial can",
             _capacitor,
             metal=True,
@@ -850,7 +963,8 @@ VENDOR: dict[str, VendorPart] = {
         ),
         VendorPart(
             "light-guide",
-            "Clear 1.75 mm filament, 12 mm (the status light guide)",
+            "Clear 1.75 mm filament, 20 mm, one end cut at 45 degrees (the status "
+            "light guide)",
             "caliper: 1.75 mm filament",
             _light_guide,
         ),
@@ -926,6 +1040,24 @@ VENDOR: dict[str, VendorPart] = {
             "6 x 6 mm tactile switch with a 13 mm stem",
             "listing: 6 x 6 x 13 mm tactile switch",
             _tact(13.0),
+        ),
+        VendorPart(
+            "keycap-1u",
+            "1u keycap for an MX stem, at most 18.2 mm square, its top 14.5 to 18.4 mm "
+            "above the edge the switch rests on (most profiles; a taller one leaves "
+            "the trigger finger less room)",
+            "caliper: a 1u keycap on its switch, 17.43 mm, and 13.45 mm pressed",
+            _keycap,
+            functional=True,
+        ),
+        VendorPart(
+            "usb-cable",
+            "USB-A cable to cut for its 5 V and GND cores: at most 4.5 mm across, "
+            "24 AWG or heavier power cores (the jacket says 24AWG/2C), at most 2 m "
+            "long",
+            "listing: typical USB-A charging cable, 3.5 to 4.7 mm jacket",
+            _usb_cable,
+            metal=True,
         ),
         VendorPart(
             "tact-7",
@@ -1143,6 +1275,13 @@ CONSUMABLES = {
     "pi-ribbon": "Pi Zero camera cable (22-way to 15-way), 38 mm",
     "hookup-wire": "24 AWG stranded hook-up wire, about 1 m in two colours",
     "usb-tether-esp32": "USB cable to cut for its 5 V and GND wires, 2 m",
+    "silicone-wire": "26 AWG silicone wire, at most 1.6 mm over its "
+    "insulation, about 0.7 m in three colours",
+    "camera-foam": "Soft foam, 1 mm thick, about 8 x 8 mm (or layers of foam tape), "
+    "behind the camera",
+    "glue": "2-part epoxy for the seam (super glue's fumes haze the lens)",
+    "hot-glue": "Hot glue, to hold the cable in the grip's two wells",
+    "grip-tape": "Grip or electrical tape for the grip (optional)",
 }
 
 

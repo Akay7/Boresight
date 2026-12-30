@@ -180,6 +180,8 @@ class SessionStats:
     outcome: str | None = None
     position: tuple[float, float] | None = None
     triggers: int = 0
+    # Presses of the gun's other buttons, whatever each is set to do.
+    buttons: dict[str, int] = field(default_factory=lambda: {"a": 0, "b": 0})
 
     # Who is on the other end, from its `hello`. None until it says:
     # more than one kind of device can stream now, and a log line that
@@ -264,6 +266,7 @@ class SessionStats:
             "inside_hull": self.inside_hull,
             "outcome": self.outcome,
             "triggers": self.triggers,
+            "buttons": dict(self.buttons),
             "cursor": self.cursor,
             "zeroing": self.zeroing,
         }

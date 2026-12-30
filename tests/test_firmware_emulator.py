@@ -7,7 +7,7 @@ token refusal, and setup mode's page, checks and stored settings. The
 emulator build swaps in three things only -- recorded frames of the
 Blender scene rendered as the ESP32-CAM sees it
 (tests/fixtures/esp32cam_video) for the sensor, QEMU's emulated Ethernet
-for Wi-Fi, and console commands for reading the trigger pin -- so what
+for Wi-Fi, and console commands for reading the button pins -- so what
 fails here fails on a board too.
 
 Opt-in, because it needs Docker, a built emulator image and a couple of
@@ -48,11 +48,12 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-from boresight.inject import FakeCursorBackend
+from boresight.inject import FakeCursorBackend, FakeKeyboardBackend
 from boresight.marker_map import load_marker_map
 from boresight.netaccess import ServerConfig
 from boresight.pipeline import DEFAULT_CONFIG_PATH, AimPipeline
 from boresight.server import create_app
+from boresight.settings import ButtonOptions, LiveSettings, Settings
 
 REPO = Path(__file__).parents[1]
 FIRMWARE = REPO / "firmware" / "boresight-cam"
@@ -129,6 +130,8 @@ class LoopbackServer:
 
     def __init__(self) -> None:
         self.backend = FakeCursorBackend()
+        # Button B's, likewise; button A is a right click on the backend.
+        self.keyboard = FakeKeyboardBackend()
         self.refusals = _RefusalCounter()
         logging.getLogger("boresight").addHandler(self.refusals)
         logging.getLogger("boresight").setLevel(logging.INFO)
@@ -141,6 +144,10 @@ class LoopbackServer:
         self.token = token
         app = create_app(
             backend_factory=lambda: self.backend,
+            keyboard_factory=lambda: self.keyboard,
+            settings=LiveSettings(
+                Settings(buttons=ButtonOptions(a="right-click", b="space"))
+            ),
             config=ServerConfig(host="127.0.0.1", port=PORT, token=token),
         )
         self._server = uvicorn.Server(
@@ -335,7 +342,7 @@ def test_the_device_identifies_itself_and_streams(
         what="two passes over the embedded frames",
     )
     session = server.device_session()
-    assert session["version"].endswith("+emulator")
+    assert session["version"] == "0.2.0+emulator"
     manifest = json.loads((DEVICE_FIXTURE / "manifest.json").read_text())
     assert session["frame_size"] == [int(side) for side in manifest["image_size"]]
     assert session["stats"]["failed"] == 0
@@ -371,6 +378,40 @@ def test_trigger_press_and_release_hold_the_button(
     assert server.device_session()["stats"]["triggers"] > triggers
 
 
+def test_side_buttons_are_held_apart_from_the_trigger(
+    server: LoopbackServer, emulator: Emulator
+) -> None:
+    backend, keyboard = server.backend, server.keyboard
+    presses, releases = backend.presses, backend.releases
+
+    emulator.send("press")
+    _wait_until(lambda: backend.held, timeout=10, what="the trigger held")
+    emulator.send("press b")
+    _wait_until(lambda: keyboard.down == {"space"}, timeout=10, what="B's key down")
+    emulator.send("press a")
+    _wait_until(lambda: backend.right_presses == 1, timeout=10, what="A's right click")
+    assert backend.right_releases == 0
+
+    emulator.send("release b")
+    _wait_until(lambda: not keyboard.down, timeout=10, what="B's key up")
+    emulator.send("release a")
+    _wait_until(lambda: backend.right_releases == 1, timeout=10, what="A let go")
+    # The trigger went down once and has stayed down through all of it.
+    assert (backend.presses, backend.releases) == (presses + 1, releases)
+
+    emulator.send("release")
+    _wait_until(lambda: not backend.held, timeout=10, what="the trigger up")
+    emulator.send("click a")
+    _wait_until(lambda: backend.right_releases == 2, timeout=10, what="A clicked")
+    assert backend.presses == presses + 1
+    assert keyboard.events == [("space", True), ("space", False)]
+    _wait_until(
+        lambda: server.device_session()["stats"]["buttons"] == {"a": 2, "b": 1},
+        timeout=10,
+        what="the presses counted",
+    )
+
+
 def test_the_device_reconnects_and_does_not_replay_a_press(
     server: LoopbackServer, emulator: Emulator
 ) -> None:
@@ -379,9 +420,17 @@ def test_the_device_reconnects_and_does_not_replay_a_press(
     emulator.wait_for(r"state: (connecting|joining network)", timeout=30, after=mark)
 
     presses = server.backend.presses
+    keys = list(server.keyboard.events)
     emulator.send("press")
-    emulator.wait_for(r"pressed while disconnected: discarded", timeout=10, after=mark)
+    emulator.wait_for(
+        r"trigger pressed while disconnected: discarded", timeout=10, after=mark
+    )
+    emulator.send("press b")
+    emulator.wait_for(
+        r"side B pressed while disconnected: discarded", timeout=10, after=mark
+    )
     emulator.send("release")
+    # B is let go only once the gun is back: that must send nothing either.
 
     server.start()
     emulator.wait_for(r"state: streaming", timeout=60, after=mark)
@@ -390,9 +439,12 @@ def test_the_device_reconnects_and_does_not_replay_a_press(
         timeout=10,
         what="the device session to reappear",
     )
+    emulator.send("release b")
     time.sleep(2)
     assert server.backend.presses == presses
     assert not server.backend.held
+    assert server.keyboard.events == keys
+    assert server.device_session()["stats"]["buttons"] == {"a": 0, "b": 0}
 
 
 def test_a_refused_token_is_reported_and_not_hammered(
@@ -524,7 +576,7 @@ def test_a_board_image_and_a_cut_one_are_refused(
         lambda: _setup_page(emulator)[0] == 200, timeout=30, what="the setup page"
     )
     status, page = _setup_page(emulator)
-    assert "Running 0.1.0+emulator" in page
+    assert "Running 0.2.0+emulator" in page
 
     status, page = _upload(emulator, DEVICE_APP.read_bytes())
     assert status == 400
@@ -555,12 +607,12 @@ def test_a_firmware_uploaded_in_setup_mode_is_installed(
 
     status, page = _upload(emulator, EMULATOR_APP.read_bytes())
     assert status == 200, page
-    assert "Installed 0.1.0+emulator" in page
+    assert "Installed 0.2.0+emulator" in page
 
     emulator.wait_for(r"leaving setup mode: restarting", timeout=10, after=mark)
-    emulator.wait_for(r"running 0\.1\.0\+emulator from ota_1", timeout=90, after=mark)
+    emulator.wait_for(r"running 0\.2\.0\+emulator from ota_1", timeout=90, after=mark)
     emulator.wait_for(r"state: streaming", timeout=90, after=mark)
-    emulator.wait_for(r"firmware 0\.1\.0\+emulator started: kept", 10, mark)
+    emulator.wait_for(r"firmware 0\.2\.0\+emulator started: kept", 10, mark)
     _wait_until(
         lambda: server.device_session() is not None,
         timeout=10,

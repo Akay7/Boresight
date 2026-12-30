@@ -162,7 +162,7 @@ STOP_X = -13.0  # the stop screw, up from below into the arm's underside
 STOP_Y = 0.0
 SPRING_R = 14.0  # the return spring meets the blade's back here, below it
 SPRING_WALL_X = (-57.5, -54.5)  # the wall behind the blade that seats it
-FRONT_BLOCK_X = (-17.5, TRIGGER_X[1])
+FRONT_BLOCK_X = (-16.5, TRIGGER_X[1])  # ahead of the MX's pins and their solder
 FRONT_BLOCK_BOTTOM = TRIGGER_Z[0]
 # The mounting bolt: up through the top plate behind the blade into a nut
 # on the receiver floor's inside, its head reached from below past the blade.

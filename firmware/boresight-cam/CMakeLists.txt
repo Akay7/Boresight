@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Reported to the server in `hello`, and in the boot log.
-set(PROJECT_VER "0.1.0")
+set(PROJECT_VER "0.2.0")
 
 # The emulator profile (tools/idf.sh emulator) adds sdkconfig.emulator to
 # the defaults. Its version says so in the image itself, so a firmware

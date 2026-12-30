@@ -14,6 +14,71 @@ over the same socket and wires to the shell's real trigger — see
 
 Works with NES emulators, MAME, and anything with mouse aim.
 
+## Quick start: the ESP32-CAM gun
+
+From a bare board to the first shot. To use a phone instead, see
+[The phone client](#the-phone-client).
+
+**1. Set up the PC**, once. `overlay` draws the markers on the screen, so
+there is nothing to print:
+
+    uv sync --extra overlay
+
+Put this in `.boresight/config.toml`, with a token of your own (letters,
+digits and `- . _ ~`):
+
+```toml
+[server]
+host = "0.0.0.0"
+token = "choose-your-own"
+
+[view]
+marker_source = "screen"
+```
+
+On Linux the server also needs access to
+[`/dev/uinput`](#running-the-server-current-slice), and port 7331 may need
+[opening in the firewall](#opening-the-port-in-the-firewall).
+
+**2. Flash the board**, before soldering anything to it: see
+[Configure and flash](#configure-and-flash) for the wiring and the
+command. Then take the jumper off IO0 and power the board from 5 V.
+
+**3. Start the server** in your desktop session. Eight tags appear round
+the screen:
+
+    uv run boresight
+
+**4. Connect the board to your Wi-Fi.** A new board opens a network of its
+own, `Boresight-XXXX`. Join it from a phone, and on the page that opens
+pick your Wi-Fi (2.4 GHz only), type its password and the token from step
+1, leave the address empty, and tap **Save and restart**. More in
+[Setup mode](#setup-mode).
+
+**5. Aim and shoot.** Point the camera at the screen: the red LED turns
+solid and the cursor follows. The trigger, or a wire from IO13 to GND, is
+the left mouse button; [side buttons](#the-guns-side-buttons) are a right
+click or a key, as you set them on the PC. Run games in a borderless
+window, as exclusive fullscreen hides the tags.
+
+**If it does not work**, look at the red LED:
+
+| LED | What to do |
+| --- | --- |
+| Slow blink, for long | It cannot join the Wi-Fi: check the name and password, and that the network has 2.4 GHz |
+| Fast blink, for long | It cannot reach the server: check that it runs, the firewall, and that both are on one network. Or enter the PC's address in setup mode |
+| Three flashes, pause | A wrong setting, most often the token |
+| Brief flash each second | It sees no tags: step back, or turn toward the screen |
+
+**To change or reset the Wi-Fi**, hold the trigger (or join IO13 to GND)
+for 5 seconds from power-on, until the LED gives two flashes every 2
+seconds, and join `Boresight-XXXX` again. **Save and restart** keeps a
+token you leave empty; **Reset to build defaults** erases every setting.
+If setup mode does not open, erase the settings, but not the firmware,
+through the adapter, wired as for flashing:
+
+    uvx esptool -p /dev/ttyUSB0 --chip esp32 erase-region 0x9000 0x6000
+
 ## Why
 
 The original NES Zapper worked by CRT raster timing — the console flashed
@@ -55,7 +120,7 @@ any subset that surrounds the aim point stays within ~18mm.
 | *or* Raspberry Pi Zero 2 W + a CSI camera or USB webcam | A self-contained gun: the Pi aims with its own camera and plugs into the host as a USB mouse, with no server and no Wi-Fi. See [The Raspberry Pi gun](#the-raspberry-pi-gun) |
 | USB-serial adapter, 3.3 V logic | ESP32-CAM only. The board has no USB port of its own, so flashing goes through one |
 | 5 V supply, at least 1 A | ESP32-CAM only. The camera and radio draw current in bursts, and a weak supply shows up as brown-out resets. The printed case's battery drawers and regulator are one |
-| Printed case | The recommended shell for the ESP32-CAM or the Pi gun: modular and printable, held together by steel bolts, with AA, AAA, 18650 or USB power, one or two barrels or none, an MX-style or lever microswitch trigger, an optional feedback device, and swappable covers. See [The printed case](#the-printed-case) |
+| Printed case | Not buildable yet, except the small ESP32-CAM gun. Meant as the shell for the ESP32-CAM or the Pi gun: modular and printable, held together by steel bolts, with AA, AAA, 18650 or USB power, one or two barrels or none, an MX-style or lever microswitch trigger, an optional feedback device, and swappable covers. See [The printed case](#the-printed-case) |
 | *or* NES Zapper shell | Gut the phototransistor board. With the phone, the trigger microswitch goes unused since the trigger is on-screen; with an ESP32-CAM it is wired to GPIO13 and becomes the trigger |
 | Matte cardstock | Marker substrate. Never glossy |
 
@@ -696,6 +761,10 @@ backoff_frames = 10     # full searches after a half-size miss
 seconds = 10            # --record-seconds; 0 disables
 max_mb = 64             # --record-max-mb
 
+[buttons]               # the gun's side buttons; see "The gun's side buttons"
+a = "right-click"       # --button-a
+b = "none"              # --button-b
+
 [view]
 display = "HDMI-A-1"    # --display; see "Choosing the display"
 
@@ -707,6 +776,40 @@ naming it. The phone saves only `[tuning]` and `[view]`; the other
 tables are yours and are kept as written (comments are not). Lens and
 zeroing results are measurements rather than settings and live beside
 it in `lenses.json` and `zeroing.json`.
+
+### The gun's side buttons
+
+A gun with [side buttons](#wiring) only says which one went down. What it
+does is set here, on the PC, so changing it never touches the gun:
+
+```toml
+[buttons]
+a = "right-click"
+b = "r"
+```
+
+Each takes one of:
+
+- `right-click`: the right mouse button, where the gun aims;
+- a key: `a` to `z`, `0` to `9`, `f1` to `f12`, `space`, `enter`,
+  `escape`, `tab`, `backspace`, `insert`, `delete`, `home`, `end`,
+  `page-up`, `page-down`, `up`, `down`, `left`, `right`, `left-shift`,
+  `right-shift`, `left-ctrl`, `right-ctrl`, `left-alt` or `right-alt`;
+- `none`.
+
+Unset, A is `right-click` and B is `none`. Restart the server after a
+change. The mouse button or key stays down for as long as the gun's button
+is held, and is let go if the gun disconnects or goes silent for 2 seconds.
+
+- **To reload by pointing off the screen, use a key.** On Linux a right
+  click, like the trigger, does nothing while no markers are in view. A key
+  works wherever the gun points.
+- **A key goes to the window with the keyboard focus**, as from a real
+  keyboard.
+- **Names are positions on a US keyboard.** With another layout the same
+  position may type another character. Games mostly read the position.
+- **On Wayland, some GTK programs take the right click for a middle
+  click**: the cursor is a virtual pen, and they swap a pen's two buttons.
 
 ### Choosing the display
 
@@ -1022,6 +1125,14 @@ second connection or any change to frame handling, and names the frame
 it was aimed with by that frame's header timestamp (`frame_ms`), which
 is why the timestamp has to be one the server has seen verbatim.
 
+A gun's side buttons send the same, by name, `a` or `b`:
+
+    {"type": "button", "button": "a", "state": "down", "frame_ms": 5123.4}
+    {"type": "button", "button": "a", "state": "up"}
+
+The message never says what the button does: that is
+[the server's setting](#the-guns-side-buttons).
+
 JPEG rather than a video codec: `MediaRecorder` produces chunks whose
 boundaries do not align to frames, so the server would have to demux a
 running stream to recover the per-frame images the pipeline needs. JPEG
@@ -1057,6 +1168,11 @@ Every drop is counted and reported rather than hidden.
 The phone displays, per frame: round-trip time, markers detected,
 normalized aim point (flagged when extrapolated), frames sent /
 processed / dropped / failed, and server-side decode and solve times.
+
+Every report, and `GET /sessions`, also counts the presses of the trigger
+(`triggers`) and of each side button (`buttons`, as `{"a": 2, "b": 0}`). A
+side button is counted whatever it is set to, `none` included, so the count
+shows whether it is wired right.
 
 **No latency figure has been measured yet.** This change builds the
 instrument; reading it needs a real phone on a real network. Locally,
@@ -1116,7 +1232,8 @@ exposure — work but are not tuned.
 | Connection | Pin | Notes |
 | --- | --- | --- |
 | Trigger microswitch | GPIO13 ↔ GND | Internal pull-up, so two wires and no resistor |
-| Spare button | GPIO14 ↔ GND | The only other free pin; no action is defined for it yet |
+| Side button A | GPIO14 ↔ GND | Optional, wired the same way. [Set on the server](#the-guns-side-buttons); unset, a right click |
+| Side button B | GPIO15 ↔ GND | Optional, likewise; unset, it does nothing |
 | Status LED | GPIO33 | The on-board red LED |
 | Power | 5V and GND | At least 1 A; a 470–1000 µF capacitor across 5V/GND at the board stops brown-outs |
 
@@ -1128,10 +1245,16 @@ button wired yet, a jumper wire between the same two pins does the same
 job, for instance held there through a reset to open [setup
 mode](#setup-mode).
 
+Side buttons need firmware 0.2.0 or later: the server logs a gun's version
+when it connects. With nothing wired to their pins they are never pressed.
+To use the pins for something else, set the button's GPIO to −1 in
+`menuconfig`.
+
 Everything else is taken, and the firmware refuses at boot to put a
-button anywhere but GPIO13 or GPIO14. GPIO0, 2, 12 and 15 are boot
+button anywhere but GPIO13, GPIO14 or GPIO15. GPIO0, 2, 12 and 15 are boot
 straps — **GPIO12 pulled high at boot selects 1.8 V flash and the board
-will not start** — GPIO1/3 are the serial console, GPIO16 is PSRAM,
+will not start**, while GPIO15 held low only silences the chip's own boot
+messages — GPIO1/3 are the serial console, GPIO16 is PSRAM,
 GPIO4 is the white flash LED, and the camera has the rest.
 
 Inside a shell the PCB antenna loses range. The board has a u.FL
@@ -1200,12 +1323,24 @@ above:
     idf.py set-target esp32
     idf.py -p /dev/ttyUSB0 flash monitor
 
+**Without ESP-IDF**, build in its container and write the result with
+[esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/),
+which `uvx` fetches for the one run:
+
+    cd firmware/boresight-cam
+    tools/idf.sh device build            # needs Docker or Podman
+    cd build
+    uvx esptool -p /dev/ttyUSB0 --chip esp32 write-flash @flash_args
+
+This too keeps the settings stored on the board. The warnings about
+deprecated options are harmless.
+
 The ESP32-CAM has no USB port: flash through a 3.3 V USB-serial adapter.
 Four wires carry power and serial, with TX and RX crossed over, and a
 jumper from IO0 to the GND beside it starts the board in its bootloader.
 Remove the jumper and press RST to run what you flashed. An adapter that
 shows up as `/dev/ttyACM0` rather than `/dev/ttyUSB0` needs that port in
-the command above.
+the commands above.
 
 ![Flashing wiring: the adapter's 5V and GND to the board's 5V and GND on the 5V side, its TX to U0R and RX to U0T on the 3V3 side, and IO0 jumpered to the GND beside it](firmware/boresight-cam/docs/flashing.svg)
 
@@ -1213,6 +1348,10 @@ the command above.
   EN pin, so the jumper does their job.
 - VCC is an output: never feed power into it.
 - If the board does not answer, move the GND wire to another GND pin.
+- On an adapter made for the ESP-01, with a socket for that module, the
+  labels are usually the module's own pins: TX is then where the board's
+  U0T goes and RX where its U0R goes, not crossed. If esptool cannot
+  connect with the jumper on and RST pressed, swap the two wires.
 - If the adapter has no 5V pin, wire its 3.3 V to the board's **3V3**
   pin instead, and check every wire before plugging the adapter in.
   That is enough to flash, but not to run: an ESP-01 adapter's 3.3 V
@@ -1725,8 +1864,10 @@ Full detail — the build, the manifest, manual verification against
 ## The printed case
 
 A modular, printable case for both self-contained guns lives in
-[hardware/case/](hardware/case/README.md). Its bones (receiver, barrels,
-grip and rear cap) join at ports, and steel bolts through the plastic
+[hardware/case/](hardware/case/README.md). **It cannot be built yet:** a
+review found parts that do not go in and wiring that can damage a board.
+Only the small ESP32-CAM gun there can, and that README says why. Its
+bones (receiver, barrels, grip and rear cap) join at ports, and steel bolts through the plastic
 hold every bone, module and cover: no printed hook or latch holds
 anything. It takes either board kit: the ESP32-CAM in a nose on the
 muzzle, or the Pi Zero 2 W on a sled in the barrel behind a Camera Module 2

@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 
 from boresight_case.config import Config
-from boresight_case.vendor import PI_SIGNAL_PINS, esp32_plug_pins
+from boresight_case.nets import lead_ways
 
 # A lead is cut to its path's length plus this, for the bends at its ends,
 # then rounded up to the next 5 mm.
@@ -37,29 +37,11 @@ class Lead:
         return int(math.ceil((self.path + SLACK) / 5.0) * 5)
 
 
-FEEDBACK_PINS = {
-    "esp32-cam": {
-        "vibration": ("5V", "GND", "IO12 (drive)", "nc"),
-        "solenoid": ("cells, switched and fused", "GND", "IO12 (drive)", "nc"),
-        "lra": ("3V3", "GND", "IO14 (SDA)", "IO15 (SCL)"),
-    },
-    "pi-zero-2w": {
-        "vibration": ("5V", "GND", "GPIO22 (drive, pin 15)", "nc"),
-        "solenoid": (
-            "cells, switched and fused",
-            "GND",
-            "GPIO22 (drive, pin 15)",
-            "nc",
-        ),
-        "lra": ("3V3 (pin 1)", "GND", "SDA (pin 3)", "SCL (pin 5)"),
-    },
-}
-
-
 def leads(cfg: Config) -> list[Lead]:
     """Every lead of `cfg`."""
     from boresight_case.assembly import lead_paths, path_length
 
+    ways = lead_ways(cfg)
     paths = {name: path_length(pts) for name, pts in lead_paths(cfg).items()}
     out = [
         Lead(
@@ -68,7 +50,7 @@ def leads(cfg: Config) -> list[Lead]:
             "hub battery socket",
             "two spring contacts",
             "JST-XH 2",
-            ("+ (cells)", "- (cells)"),
+            ways["battery lead"],
             paths["battery lead"],
         ),
         Lead(
@@ -77,7 +59,7 @@ def leads(cfg: Config) -> list[Lead]:
             "hub trigger socket",
             "soldered to the switch",
             "JST-XH 2",
-            ("switch", "GND"),
+            ways["trigger lead"],
             paths["trigger lead"],
         ),
     ]
@@ -89,7 +71,7 @@ def leads(cfg: Config) -> list[Lead]:
                 "hub feedback socket",
                 "soldered to the driver",
                 "JST-XH 4",
-                FEEDBACK_PINS[cfg.board][cfg.feedback],
+                ways["feedback lead"],
                 paths["feedback lead"],
             )
         )
@@ -101,7 +83,7 @@ def leads(cfg: Config) -> list[Lead]:
                 "hub buttons socket",
                 "soldered to the buttons",
                 "JST-XH 3",
-                ("GPIO4 (Start, pin 7)", "GPIO10 (Select, pin 19)", "GND"),
+                ways["buttons lead"],
                 paths["buttons lead"],
             )
         )
@@ -113,7 +95,7 @@ def leads(cfg: Config) -> list[Lead]:
                 "hub esp32-cam socket",
                 "Dupont 1x6 on header row +1, pins 1-6",
                 "JST-XH 6",
-                esp32_plug_pins("hub"),
+                ways["board lead"],
                 paths["board lead"],
             )
         )
@@ -124,21 +106,7 @@ def leads(cfg: Config) -> list[Lead]:
                 "the debug board",
                 "Dupont 1x6 on header row -1, pins 3-8",
                 "soldered to the debug board",
-                tuple(
-                    f"{p} -> {d}"
-                    for p, d in zip(
-                        esp32_plug_pins("debug"),
-                        (
-                            "BOOT",
-                            "GND",
-                            "nc (VCC is an output)",
-                            "socket RX",
-                            "socket TX",
-                            "socket GND",
-                        ),
-                        strict=True,
-                    )
-                ),
+                ways["debug lead"],
                 25.0,
             )
         )
@@ -150,7 +118,7 @@ def leads(cfg: Config) -> list[Lead]:
                 "hub pi signal socket",
                 "Dupont 1x10 on the header's odd pins 1-19",
                 "JST-XH 10",
-                tuple(f"pin {n}: {s}" for n, s in PI_SIGNAL_PINS.items()),
+                ways["Pi signal lead"],
                 paths["Pi signal lead"],
             )
         )
@@ -161,7 +129,7 @@ def leads(cfg: Config) -> list[Lead]:
                 "hub pi power socket",
                 "right-angle micro-USB into the PWR port",
                 "JST-XH 2",
-                ("5V", "GND"),
+                ways["Pi power lead"],
                 paths["Pi power lead"],
             )
         )

@@ -27,11 +27,18 @@ except ModuleNotFoundError as exc:  # the core install has no web stack
     ) from exc
 
 
+from boresight.buttons import BUTTONS, ButtonActions, SessionButtons
 from boresight.calibration import CalibrationCapture
 from boresight.detect import TrackerOptions
 from boresight.discovery import Announcer, announceable_address
 from boresight.displays import DisplayError
-from boresight.inject import CursorBackend, TriggerHold, default_cursor_backend
+from boresight.inject import (
+    CursorBackend,
+    KeyboardBackend,
+    TriggerHold,
+    default_cursor_backend,
+    default_keyboard_backend,
+)
 from boresight.layout_source import (
     LayoutSourceError,
     marker_map_factory,
@@ -64,7 +71,12 @@ from boresight.recording import (
     recording_request,
     save_recording,
 )
-from boresight.settings import LiveSettings, Settings, ViewPreferences
+from boresight.settings import (
+    ButtonOptions,
+    LiveSettings,
+    Settings,
+    ViewPreferences,
+)
 from boresight.settings_routes import (
     apply_display,
     apply_rel_scale,
@@ -201,6 +213,7 @@ def create_app(
     zeroing_path: Path | None = None,
     recording: RecordingConfig | None = None,
     announcer: Announcer | None = None,
+    keyboard_factory: Callable[[], KeyboardBackend] = default_keyboard_backend,
 ) -> FastAPI:
     """Build the FastAPI app.
 
@@ -226,6 +239,9 @@ def create_app(
     None, the default, announces nothing, so an app built for a test is
     never visible to anything else. `main()` passes one when the server
     is bound to a network address and announcing is on.
+
+    `keyboard_factory` is called at startup too, but only when one of the
+    gun's buttons is set to a key.
     """
     config = config or ServerConfig()
     live_settings = settings or LiveSettings(
@@ -250,6 +266,18 @@ def create_app(
                 raise RuntimeError(
                     f"cannot use display {saved_view.display!r}: {error}"
                 ) from None
+        try:
+            app.state.buttons = ButtonActions(
+                live_settings.startup.buttons,
+                app.state.cursor_backend,
+                keyboard_factory,
+            )
+        except Exception:
+            close = getattr(app.state.cursor_backend, "close", None)
+            if close is not None:
+                close()
+            raise
+        app.state.buttons.log()
         app.state.marker_map = marker_map_factory()
         app.state.markers = MarkerSourceController(
             app.state.cursor_backend,
@@ -285,6 +313,7 @@ def create_app(
             # Before the backend closes: an overlay outliving the server
             # cannot be dismissed by clicking, since it takes no input.
             app.state.markers.shutdown()
+            app.state.buttons.close()
             close = getattr(app.state.cursor_backend, "close", None)
             if close is not None:
                 close()
@@ -484,6 +513,7 @@ def create_app(
             zeroing=websocket.app.state.zeroing,
             recording=websocket.app.state.recording,
             recorders=websocket.app.state.recorders,
+            buttons=websocket.app.state.buttons,
         )
 
     if WEB_DIR.is_dir():
@@ -641,6 +671,7 @@ async def run_frame_session(
     zeroing: ZeroingService | None = None,
     recording: RecordingConfig | None = None,
     recorders: dict | None = None,
+    buttons: ButtonActions | None = None,
 ) -> None:
     """One connection: receive frames, solve the newest, report back.
 
@@ -705,6 +736,10 @@ async def run_frame_session(
         aim.zero = zero
 
     session_zeroing = SessionZeroing(zeroing, use_zero)
+    session_buttons = SessionButtons(
+        buttons or ButtonActions(ButtonOptions(), backend, default_keyboard_backend),
+        stats.buttons,
+    )
     # The gated cursor, not the smoothing one: a shot goes exactly where
     # its frame aimed, and the filter never hears about it.
     triggers = _SessionTriggers(
@@ -714,6 +749,7 @@ async def run_frame_session(
         loop,
         claim=lambda: arbiter.claim(stats, session.label),
         zeroing=session_zeroing,
+        buttons=session_buttons,
     )
     recorder = (
         FrameRecorder(recording)
@@ -930,10 +966,21 @@ async def run_frame_session(
         while True:
             await asyncio.sleep(HOLD_CHECK_INTERVAL_S)
             silent_for = time.monotonic() - last_heard
-            if silent_for > HOLD_IDLE_RELEASE_S and hold.release(stats):
+            if silent_for <= HOLD_IDLE_RELEASE_S:
+                continue
+            released = [
+                what
+                for what, was_held in (
+                    ("the trigger", hold.release(stats)),
+                    ("a side button", session_buttons.release_all()),
+                )
+                if was_held
+            ]
+            if released:
                 logger.warning(
-                    "%s held the trigger but went silent for %.1fs; released it",
+                    "%s held %s but went silent for %.1fs; released it",
                     session.label(),
+                    " and ".join(released),
                     silent_for,
                 )
 
@@ -980,6 +1027,7 @@ async def run_frame_session(
         # Whatever ended the session, a button it was holding goes up
         # with it: nothing else would ever send the release.
         hold.release(stats)
+        session_buttons.release_all()
         # The cursor too: the next session to aim takes it at once
         # rather than after the idle lapse. Closing the gate, not just
         # releasing, so a frame still on an executor thread cannot take
@@ -1076,6 +1124,10 @@ def _handle_control(
     `_SessionTriggers`, which keeps the order they were sent in. The
     count is of presses: a click or a `down` that started a hold.
 
+    `button` is one of the gun's side buttons going `down` or `up`, by
+    name. What it does is the server's setting (`buttons.py`), never the
+    message's to say.
+
     `hello` names the kind of client on the other end. Like `rtt`, a
     field that cannot be read is ignored rather than guessed at: a
     session that stays unidentified is served exactly as before.
@@ -1109,6 +1161,10 @@ def _handle_control(
             triggers.submit(TriggerAction("down", _frame_ms(message)))
         elif state == "up":
             triggers.submit(TriggerAction("up"))
+    elif message.get("type") == "button":
+        button, state = message.get("button"), message.get("state")
+        if button in BUTTONS and state in ("down", "up"):
+            triggers.button(button, state, _frame_ms(message))
     elif message.get("type") == "hello":
         kind = message.get("client")
         if not isinstance(kind, str) or not kind.strip():
@@ -1179,6 +1235,10 @@ class _SessionTriggers:
     The cursor is moved only for an action that will actually press:
     with the button already down, a click or `down` presses nothing, and
     moving would drag whatever is held.
+
+    A side button set to the right click is a shot like any other, and
+    takes its turn among them. One set to a key has no aim to wait for:
+    it acts at once, and leaves the cursor and its owner alone.
     """
 
     def __init__(
@@ -1189,8 +1249,11 @@ class _SessionTriggers:
         loop: asyncio.AbstractEventLoop,
         claim: Callable[[], None] = lambda: None,
         zeroing: SessionZeroing | None = None,
+        *,
+        buttons: SessionButtons,
     ) -> None:
         self._stats = stats
+        self._buttons = buttons
         self._hold = hold
         self._cursor = cursor
         self._loop = loop
@@ -1206,6 +1269,41 @@ class _SessionTriggers:
     def submit(self, action: TriggerAction) -> None:
         self._queue.push(action)
         self.drain()
+
+    def button(self, name: str, state: str, frame_ms: float | None) -> None:
+        if self._buttons.is_right_click(name):
+            self.submit(
+                TriggerAction(state, frame_ms if state == "down" else None, name)
+            )
+        elif state == "up":
+            self._buttons.release(name)
+        elif not self._is_zeroing:
+            self._buttons.press(name)
+
+    @property
+    def _is_zeroing(self) -> bool:
+        return self._zeroing is not None and self._zeroing.active
+
+    def _run_right_click(self, action: TriggerAction) -> None:
+        name = action.button
+        if action.state == "up":
+            self._buttons.release(name)
+            return
+        if self._is_zeroing or self._buttons.holds(name):
+            return
+        self._claim()
+        # Only with no mouse button down at all: a move would drag.
+        if not self._hold.active and not self._buttons.right_held:
+            self._move_to_aim(action)
+        self._buttons.press(name)
+
+    def _move_to_aim(self, action: TriggerAction) -> None:
+        """Put the cursor where the frame this action names aimed."""
+        if action.frame_ms is None:
+            return
+        aim = self.history.aim_at(action.frame_ms)
+        if aim is not None:
+            self._cursor.move_absolute(*aim)
 
     def frame_processed(
         self,
@@ -1243,10 +1341,13 @@ class _SessionTriggers:
         self.drain()
 
     def _run(self, action: TriggerAction) -> None:
+        if action.button is not None:
+            self._run_right_click(action)
+            return
         if action.state == "up":
             self._hold.release(self._stats)
             return
-        if self._zeroing is not None and self._zeroing.active:
+        if self._is_zeroing:
             # Not a press: no claim, no button, no move. A trigger that
             # names no frame is aimed with the newest one.
             frame_ms = action.frame_ms
@@ -1261,10 +1362,8 @@ class _SessionTriggers:
         # A press makes this session the active shooter, before the
         # shot moves the cursor through its gate.
         self._claim()
-        if action.frame_ms is not None and not self._hold.active:
-            aim = self.history.aim_at(action.frame_ms)
-            if aim is not None:
-                self._cursor.move_absolute(*aim)
+        if not self._hold.active:
+            self._move_to_aim(action)
         if action.state == "click":
             self._hold.click()
             self._stats.triggers += 1
@@ -1491,6 +1590,15 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="relative-motion units per full-screen sweep (0: off, the default)",
     )
+    buttons = parser.add_argument_group("gun buttons", "the [buttons] table")
+    for name, default in (("a", "right-click"), ("b", "none")):
+        buttons.add_argument(
+            f"--button-{name}",
+            default=None,
+            metavar="ACTION",
+            help=f"what the gun's side button {name.upper()} does: right-click, "
+            f"none, or a key such as r, space or f1 (default: {default})",
+        )
     recording = parser.add_argument_group("recording", "the [recording] table")
     recording.add_argument(
         "--record-seconds",
@@ -1542,6 +1650,8 @@ def main(argv: list[str] | None = None) -> int:
                 "view.display": args.display,
                 "recording.seconds": args.record_seconds,
                 "recording.max_mb": args.record_max_mb,
+                "buttons.a": args.button_a,
+                "buttons.b": args.button_b,
             },
         )
     except SettingsError as error:

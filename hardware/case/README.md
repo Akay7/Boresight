@@ -7,6 +7,9 @@ two or no barrels, any of four power drawers, either trigger mechanism and
 switch, a feedback device, and Start and Select buttons. Two cover styles
 change how it looks, and a published interface lets you design your own.
 
+**Only [the small gun](#the-small-gun) can be built today. Do not print or
+wire the modular gun yet:** see [What can be built today](#what-can-be-built-today).
+
 **Never yet printed.** Every part is checked by a computer for bed fit,
 support-free printing, interference with its neighbours and with every
 purchased part, the bolts' clearance from everything that works, the
@@ -21,7 +24,50 @@ at the end lists what only a printed gun can confirm.
     uv run boresight-case build my-gun.toml --out dist    # one configuration
     uv run boresight-case build --all --out dist          # every shipped one
     uv run boresight-case coupon --out dist               # the fit coupon first
+    uv run boresight-case build-small --out dist          # the small gun
     uv run pytest -q                                      # the checks
+
+## What can be built today
+
+**The small gun can be built. Do not print or wire the modular gun yet, in
+any version.** Independent reviews on 2026-12-25 found that it cannot be
+put together from these files and instructions: two of the hub's sockets
+miss its board, the battery holders' wires have no way past a wall, and
+some leads are too short to plug in. The full list is in
+[the plan for the build checks](../../openspec/changes/archive/2026-12-25-add-case-buildability-checks/design.md),
+and the faults will be fixed in a change of their own. Every faulty gun's
+parts list opens with its faults, and one command checks a gun of your own:
+
+    uv run boresight-case check my-gun.toml               # one gun
+    uv run boresight-case check --small                   # the small gun
+    uv run boresight-case check --all                     # every shipped one
+
+It follows the build steps on the model and marks each problem as known or
+new. It then measures the room the finished gun leaves its user, against
+what each use needs:
+
+- the camera's view, in degrees to spare each way;
+- a finger on the small gun's trigger, 15 mm thick and 2 mm to spare: the
+  mean finger of children aged 3 to 10;
+- a 20 mm thumb on each side button, pressing only that one;
+- the USB cable's way through the small gun, and a plug in the 18650
+  drawer's port;
+- the small gun's front sight, seen through the notch in its hammer;
+- the way out for the light of the small gun's red and white LEDs.
+
+`check --small my-printer.toml` checks the small gun at your printer's
+clearance. What it cannot judge is on the checklist in [REVIEW.md](REVIEW.md).
+
+Three things in the sections on the modular gun can damage hardware:
+
+- **Never touch a drive line to the 5 V test pin** while the board is
+  connected. That line is also a 3.3 V input of the Pi or the ESP32-CAM.
+- **Never have cells switched on while a Pi is on a USB host cable:**
+  they feed current into the host.
+- **Mark which battery contact is positive before you wire anything.** No
+  part is marked yet, a drawer wired the other way round reverses the
+  supply, and the drawers have no fuse. A loose drawer's two contacts must
+  not touch metal.
 
 ## Modules
 
@@ -80,17 +126,93 @@ feature never carries the load that keeps a part on the gun.
 A standard gun has 9 bolts: two at each of three ports, the grip bolt, the
 backstrap bolt, and the trigger's. A long gun has 11, a compact gun 7.
 A full teardown needs only the 2.5 mm hex key. Every nut sits in a hex
-pocket, so no wrench is needed, and no bolt threads into plastic. Inside a
+pocket in the covers, so no wrench is needed, and no bolt threads into plastic. Inside a
 module, boards are held by M2.5 screws into nuts in printed bosses; a
 teardown leaves them alone.
 
 **Building without covers.** Fit a `spacer-collar` on each side of each
 through-bolt where a cover's flange would be: the same bolts then hold the
-bones.
+bones. The nuts then have no pocket: hold each with a 5.5 mm wrench.
 
 `fastener = "insert"` in `[printer]` puts a hole for a 4.6 mm M3 heat-set
 insert where the trigger bolt's nut was. The through-bolts always take lock
 nuts.
+
+## Building the modular gun
+
+These are the steps for the standard gun: an ESP32-CAM, one barrel, the
+blade with an MX switch, AA cells and no feedback. Every configuration's
+parts list (`bom.md`) gives its own, with the hub's connections. They are
+the best order the parts allow today, and **they do not lead to a working
+gun yet**: `boresight-case check my-gun.toml` lists the step where each
+known fault stops you.
+
+1. Print the fit coupon and set the clearance from it, then print the
+   parts.
+2. Trigger, 1. Solder the trigger lead to the switch's two pins. Put the
+   switch loose into the blade's housing from below, held back, slide the
+   empty switch plate into its slot from the top, and press the switch
+   forward into the plate until it clicks.
+3. Trigger, 2. Press a plain M3 nut into the housing's right boss. Work the
+   blade in from below with the spring on its spigot, and drive the pivot
+   bolt (M3 x 12) in from the left. Drop the lock nut into its slot in the
+   front block and turn the stop screw (M3 x 12) into it from below.
+4. Hub, 1. Cut the perfboard to 40 x 32 mm and solder the hub's parts to
+   it, following the hub's connections in the parts list.
+5. Hub, 2. Press a plain M3 nut into the receiver's floor, over the trigger
+   bolt's hole. Drop the two M2.5 nuts into the hub plate's bosses and
+   slide the bare plate into the receiver's left rails from the rear. Bring
+   the board in from the rear, 7 to 8 mm further in than its place, push it
+   onto the plate, and fit its two M2.5 screws.
+6. Slide the left-hand spacer into the left rails from the front.
+7. Nose, 1. Put no memory card in the ESP32-CAM. Stick the 1 mm foam on
+   its card slot and fold the camera flat over it. Hold the board
+   lengthwise, its camera end first and the lens toward the gun's right
+   side, and push it into the nose from behind. Once the camera end is
+   past the narrow part, turn the board upright, the lens forward and
+   the antenna down, and press it between its guides against its stops.
+   It goes in before the debug board, or not at all.
+8. Nose, 2. Solder the socket, the BOOT button and the debug lead to the
+   debug board, and the capacitor under it. Fit the board under the nose's
+   top with its M2.5 screw. Push the debug plug onto header row -1, pins 3
+   to 8, and the board lead's plug onto row +1, pins 1 to 6. Push the light
+   guide into its hole from outside.
+9. Nose, 3. Slide the sleeve in from behind, over both plugs, the board
+   lead through its middle. Slide the muzzle ring onto the nose from
+   behind.
+10. Grip, 1. Solder the battery lead to the two spring contacts and fit
+   them under the bay's ceiling. Drop a plain M3 nut into the slot at the
+   bottom of the grip's front. Put the trigger into its pocket from the
+   front.
+11. Grip, 2. Hold the grip about 20 mm under the receiver and plug the
+   battery lead and the trigger lead into the hub from below. Push the grip
+   home, and drive the trigger bolt (M3 x 12) in from below, behind the
+   trigger, into the nut on the receiver's floor.
+12. Push the barrel into the port ahead of it.
+13. Lead the board lead back through the gun to the receiver, push the nose
+   into the last port, and push the lead's plug into the hub's esp32-cam
+   socket through the receiver's right-hand window.
+14. Slide the right-hand spacers into the right rails from the rear, and
+   push the rear cap into the rear port. They go in last: they close the
+   way to the hub.
+15. Fit the covers from the sides, a lock nut in each hex pocket of the
+   right-hand ones, and drive the through-bolts (M3 x 50, each on a washer)
+   in from the left.
+16. Drawer. Fit the 4 x AA holder and the two flat contacts, and solder
+   them together. Put the O-ring and the thumbscrew in the drawer's foot,
+   push the drawer into the grip and turn the thumbscrew in by hand.
+
+With the push button in place of the blade, steps 2 and 3 are:
+
+2. Trigger, 1. Solder the trigger lead to the switch's two pins. Put the
+   switch loose into the button's housing from below, held forward, slide
+   the empty switch plate into its slot from the top, and press the switch
+   back into the plate until it clicks.
+3. Trigger, 2. Press a plain M3 nut into the housing's right boss. Put the
+   button in from below with the spring on its spigot, and drive the guide
+   bolt (M3 x 12) in from the left, under the button's tongue. Drop the
+   lock nut into its slot and turn the stop screw (M3 x 12) into it from
+   the front, through the hole in the button's pad.
 
 ## The trigger
 
@@ -108,28 +230,17 @@ From the grip's back to the blade's face is about 68 mm at the finger.
 
 ### Building the trigger
 
-1. Snap the trigger switch into its plate and solder the trigger lead to it.
-2. Drop the plate into the slot in the housing's top plate until it rests
-   on the grooves' ends: facing back for the blade, turned round for the
-   button.
-3. Fit the moving part and the return spring (a ballpoint pen's usually
-   fits) on the spigot on the wall behind it:
-   - `bolt`: press the pivot bolt's nut into the right-hand boss, hold the
-     blade in place, and drive the pivot bolt in from the left.
-   - `button`: set the plunger in, its tongue along the top, and fit the
-     guide bolt and its nut under the tongue.
-4. Fit the stop screw: drop its lock nut (nylon insert) into its slot, then
-   turn the stop screw into it. For the blade it comes up from below the
-   front block; for the button it goes through the wall behind the plunger,
-   its head standing proud.
-5. Feed the trigger lead up through the top plate, set the housing into the
-   grip's pocket, and fit the trigger bolt from below, behind the blade,
-   into the nut on the receiver floor's inside. The lead's plug goes into
-   the hub's trigger socket from below.
+The steps are in [Building the modular gun](#building-the-modular-gun). Both
+mechanisms take a return spring (a ballpoint pen's usually fits) on the
+spigot behind the moving part, and a stop screw in a nylon lock nut. The
+blade turns on the pivot bolt; the button runs over the guide bolt. The
+plate goes into its slot empty and the trigger switch is pressed into it
+afterwards: with the switch in it, the plate does not pass the slot. The
+microswitch's plate fits neither the slot nor its switch yet.
 
-**Changing the switch.** Undo the trigger bolt, lower the housing, take out
-the moving part and spring, and lift the plate out. Fit the other plate and
-reverse.
+**Changing the switch.** Undo the trigger bolt, lower the housing, and take
+out the moving part and spring. Press the switch out of its plate, lift the
+empty plate out, and fit the other the same way it was built.
 
 **Changing the mechanism.** Undo the trigger bolt and swap the whole
 housing; move the switch plate, switch and spring across. The trigger lead
@@ -153,17 +264,18 @@ The board rides in the nose, 24 mm ahead of the muzzle port, camera
 forward and **antenna down**. As the datasheet shows it, the camera folds
 over the micro-SD slot at the board's 5V/3V3 end, which is up, about 10 mm
 above the bore; the ESP32-S module and its PCB antenna are on the board's
-back, at the other end. The nose's tenon fills the
-muzzle port; a retainer sleeve inside the tenon, crossed by the port's two
-bolts, presses the board against stops in front. Nothing metal comes within
-10 mm of its antenna: the nearest bolt is about 30 mm away.
+back, at the other end. The nose's tenon fills the muzzle port; a retainer
+sleeve inside the tenon, crossed by the port's two bolts, presses the
+board against stops in front. Nothing metal comes within 10 mm of its
+antenna: the nearest bolt is about 30 mm away. The camera's opening fits
+the lens the board is sold with (66 degrees), not a wide-angle one.
 
 | Connection | Pin | Notes |
 | --- | --- | --- |
 | Trigger | GPIO13 and GND | Through the hub; the board's plug is a Dupont 1x6 on header row +1, pins 1-6 |
-| Power | 5V and GND | From the hub's regulator, on the same plug; the 470-1000 uF capacitor sits under the debug board, across 5V and GND |
+| Power | 5V and GND | From the hub's regulator, on the same plug; the 470-1000 uF capacitor sits under the debug board, but no wire brings it 5V yet |
 | Feedback | GPIO12, or GPIO14 (SDA) and GPIO15 (SCL) | On the same plug |
-| Status LED | GPIO33 (on the board) | A 12 mm piece of clear 1.75 mm filament, the light guide, carries its glow up through a window in the nose's top |
+| Status LED | GPIO33 (on the board) | A 20 mm piece of clear 1.75 mm filament, the light guide, its lower end cut at 45 degrees and the cut turned to the board, carries its glow up through a window in the nose's top |
 
 These are the firmware's defaults (`firmware/boresight-cam`): no setting
 needs changing.
@@ -173,26 +285,28 @@ pins 3-8 (IO0, GND, VCC, U0R, U0T, GND), goes to the debug board under the
 nose's top. Its 6-pin socket opens on the nose's top in the common FTDI
 order: GND, nc, nc, RX (U0R), TX (U0T), nc. A 3.3 V USB-serial adapter
 plugs straight in. VCC is left unconnected: it is an output, and the gun
-powers the board. To flash, hold the BOOT button (IO0 to GND), beside the
-socket, while switching the gun on, then flash through the socket. To read
-the log, just plug in.
+powers the board. So is pin 8, the one beside U0T: many boards print GND
+there, but on some it is the reset. To flash, hold the BOOT button (IO0 to
+GND), beside the socket, while switching the gun on, then flash through
+the socket. To read the log, just plug in.
 
 ### Raspberry Pi Zero 2 W
 
-A Camera Module 2 or 3 sits on four standoffs on the camera module in the
-muzzle port; both use the same module. The Pi rides on its sled on the last
-barrel's left rails, right behind it, ports facing down onto the window in
-the barrel's floor, joined to the camera by a 38 mm Pi Zero camera ribbon.
-The sled's front lug holds the camera board on its standoffs, and the
-retainer's four posts, from the right rails, hold the Pi on its pegs. A
-14 x 14 x 6 mm heatsink on the processor faces the vent in the barrel's
-right wall.
+A Camera Module 2 or 3 sits on four pegs on the camera module in the
+muzzle port, its ribbon's connector down. The muzzle's upper bolt runs
+through the posts of the upper two; both use the same module. The Pi rides
+on its sled on the last barrel's left rails, right behind it, ports facing
+down onto the window in the barrel's floor, joined to the camera by a 38
+mm Pi Zero camera ribbon. The sled's front lug holds the camera board on
+its standoffs, and the retainer's four posts, from the right rails, hold
+the Pi on its pegs. A 14 x 14 x 6 mm heatsink on the processor faces the
+vent in the barrel's right wall.
 
 | Connection | Header pin | Notes |
 | --- | --- | --- |
 | Trigger | GPIO17 (pin 11) and GND (pin 9) | Through the hub, on the Pi signal lead: one Dupont 1x10 on the odd pins 1-19 |
 | Status LED | GPIO27 (pin 13) | The hub's status LED, beside the power switch, through the left cover |
-| Start and Select | GPIO4 (pin 7) and GPIO10 (pin 19) | The optional buttons. Set `[pins] start = 4` and `select = 10` |
+| Start and Select | GPIO4 (pin 7) and GPIO10 (pin 19) | The optional buttons. Today's software has no setting for them and refuses `start` or `select` in `[pins]`: they do nothing yet |
 | Feedback | GPIO22 (pin 15), or I2C1 (pins 3 and 5) | The vibration motor or solenoid's drive, or the LRA's driver |
 | Power | The PWR port | A right-angle micro-USB plug, on its lead from the hub |
 
@@ -203,8 +317,10 @@ straight up into the Pi through the window, with every cover fitted; no
 cable runs through the gun. A clamp bar under the barrel, on a hand-turned
 thumbscrew, takes any pull on them. On batteries, the Pi runs from the hub
 like any board. On a USB host cable, fit the tether drawer without its
-cable and plug the host into the Pi's USB port at the window: the hub then
-runs from the Pi, through its ideal diode.
+cable and plug the host into the Pi's USB port at the window: the hub's
+5 V then comes from the Pi, and the ideal diode keeps it out of the
+regulator. Do not do this with a battery drawer switched on: the cells
+would feed the host.
 
 **The micro-SD card.** Take the barrel off: the card comes out of the
 sled's rear end.
@@ -249,7 +365,9 @@ holders. NiMH cells in series should not be run flat.
 Every module meets the hub by one lead with a JST-XH plug at the hub's end,
 so any one of them can be unplugged and tested on its own. The battery and
 trigger leads plug in from below, out of the grip's bore. The 5 V and GND
-test pins are behind the left receiver cover. Each lead's length is the
+test pins point to the middle of the receiver: reach them through its
+right-hand window before the right-hand spacer or a feedback carrier goes
+in. Each lead's length is the
 build's (the bill of materials lists each for its configuration); the
 battery, trigger and feedback leads are at most 60 mm.
 
@@ -260,7 +378,7 @@ battery, trigger and feedback leads are at most 60 mm.
 | feedback lead | the feedback carrier | JST-XH 4 | see Feedback |
 | buttons lead | the button panel | JST-XH 3 | GPIO4 (Start, pin 7), GPIO10 (Select, pin 19), GND |
 | board lead | the ESP32-CAM, header row +1 pins 1-6 | JST-XH 6 | 5V, GND, IO12, IO13, IO15, IO14 |
-| debug lead | the ESP32-CAM, header row -1 pins 3-8 | (the debug board) | IO0 to BOOT, GND, VCC not connected, U0R to RX, U0T to TX, GND |
+| debug lead | the ESP32-CAM, header row -1 pins 3-8 | (the debug board) | IO0 to BOOT, GND, VCC not connected, U0R to RX, U0T to TX, pin 8 not connected |
 | Pi signal lead | the Pi's header, odd pins 1-19 | JST-XH 10 | pin 1 3V3, 3 SDA, 5 SCL, 7 GPIO4, 9 GND, 11 GPIO17, 13 GPIO27, 15 GPIO22, 17 3V3, 19 GPIO10 |
 | Pi power lead | the Pi's PWR port | JST-XH 2 | 5V and GND |
 
@@ -279,11 +397,13 @@ at boot. Nothing drives them yet.
 | --- | --- | --- | --- |
 | `vibration` | A 10 mm coin motor, from the hub's 5 V | A transistor driver, its board holding the motor in its ring | Pi GPIO22 (pin 15); ESP32-CAM GPIO12 |
 | `solenoid` | A 5 V push-pull solenoid, from the cells after the switch, kicking into an anvil on its own carrier | A MOSFET module with a flyback diode | Pi GPIO22 (pin 15); ESP32-CAM GPIO12 |
-| `lra` | A 10 mm coin LRA | A DRV2605L at I2C address 0x5A, from the board's 3.3 V | Pi I2C1, pins 3 and 5; ESP32-CAM GPIO14 (SDA) and GPIO15 (SCL) |
+| `lra` | A 10 mm coin LRA | A DRV2605L at I2C address 0x5A, from the board's 3.3 V (no wire brings the ESP32-CAM's yet) | Pi I2C1, pins 3 and 5; ESP32-CAM GPIO14 (SDA) and GPIO15 (SCL) |
 
 The solenoid is refused on the USB tether, which has no cells. To bench
-check a motor or solenoid carrier, touch its drive line to the hub's 5 V
-test pin: it runs while touched and stops when released.
+check a motor or solenoid carrier, unplug the board's lead from the hub
+first, then touch the carrier's drive line to the hub's 5 V test pin: it
+runs while touched and stops when released. With the board's lead plugged
+in, that would put 5 V on its 3.3 V pin.
 
 ## Skins
 
@@ -356,18 +476,15 @@ bolt it breaks.
 
 ## Printing
 
-Print the fit coupon first (`boresight-case coupon`, under 10 g and a few
-minutes). Push its tenon into each socket. The dots by the one it slides
-into without play give the clearance (1 dot 0.15 mm to 5 dots 0.35 mm):
-set `clearance` in `[printer]`. The nut pocket that grips a nut without
-forcing it gives `interference` (1 dot 0, 2 dots 0.05, 3 dots 0.10). Try
-the round pegs in a Pi's mounting hole, and the tab in the carrier slot,
-the same way. Then build and print the gun.
+Print the fit coupon first and [set the clearance](#setting-the-clearance)
+from it. Then build and print the gun.
 
 Parts are exported already lying in their print orientation: drop them in
 the slicer and do not rotate them. Every part fits a 180 x 180 x 180 mm
 bed (set another in `[printer] volume`, and the build refuses any part
-that does not fit). Every part prints without support: turn supports off.
+that does not fit). Every part is meant to print without support, so turn
+supports off, but some parts of the modular gun do not print cleanly that
+way yet.
 
 | Parts | Material | Settings |
 | --- | --- | --- |
@@ -379,7 +496,8 @@ that does not fit). Every part prints without support: turn supports off.
 The bill of materials (`bom.md`) gives each part's settings, and every
 lead's plugs, pins and length. Use a 0.4 mm nozzle and 0.2 mm layers.
 
-**Without Python.** CI builds every shipped configuration on each push
+**Without Python.** CI builds every shipped configuration, the small gun
+and the fit coupon (`coupon/`) on each push
 and keeps them as one downloadable artifact, `case`: open the
 repository's Actions tab, pick a run of the CI workflow and download it.
 It is a parts library: `parts/` holds every distinct part's STL and 3MF
@@ -395,6 +513,270 @@ With Python and uv:
     uv run boresight-case build my-gun.toml --out dist
     uv run boresight-case build --all --out dist
     uv run boresight-case coupon --out dist
+
+### Setting the clearance
+
+The clearance is the gap left round every part that slides or drops into
+another. The coupon finds the right one for your printer. It is one file
+for every gun and board, under 10 g:
+
+1. Build it, and print `dist/coupon/coupon.stl` in the filament and with
+   the settings you will use for the gun. A coupon in PLA says little
+   about a gun in PETG.
+
+       uv run boresight-case coupon --out dist
+
+2. Push the square peg into each of the five square sockets, and count
+   the dots by the one it slides into without wobbling:
+
+   | Dots | `clearance` |
+   | --- | --- |
+   | 1 | 0.15 |
+   | 2 | 0.20 |
+   | 3 | 0.25, the default |
+   | 4 | 0.30 |
+   | 5 | 0.35 |
+
+3. With 3 dots there is nothing to set. Otherwise put the number in a
+   file, such as `my-printer.toml` for the small gun. For a modular gun,
+   add the same lines to its `my-gun.toml`:
+
+       [printer]
+       clearance = 0.30
+
+4. Build the gun with that file, and print the parts it writes:
+
+       uv run boresight-case build-small my-printer.toml --out dist
+
+The other pieces are checks:
+
+- **Your board.** The ESP32-CAM drops through its frame, and its camera
+  through the hole beside it. The Pi Zero 2 W drops onto all four pegs
+  of its frame and lies flat. If yours does not go in, set a larger
+  `clearance`. Without the frames, measure: at the default clearance the
+  ESP32-CAM may be up to 27.8 x 40.9 mm and its camera's body 8.9 mm
+  square, with a ring round the lens up to 8.5 mm across.
+- **The switch.** An MX switch snaps into the 14 mm hole. If it is tight,
+  file the gun's holes: `clearance` does not change them.
+- **The nut pockets**, for the modular gun: the one that grips an M3 nut
+  without forcing it gives `interference`, also in `[printer]` (1 dot 0, 2
+  dots 0.05, the default, 3 dots 0.10).
+- **The tab** slides into the slot in the plate's edge.
+- **The round pegs** go in one of a Pi's mounting holes (1 dot 0.00 mm to
+  5 dots 0.20 mm), and show how thick your printer makes a peg. They set
+  nothing: the gun's four pegs must enter the Pi together, so they use
+  `clearance` too.
+
+## The small gun
+
+A second, much simpler gun for a child's hand, separate from the modular
+one: the ESP32-CAM in the nose, three Cherry MX switches with 1u keycaps
+(the trigger, and two spare buttons on the left side under the thumb) and
+a USB cable for power out of the bottom of the grip, with a capacitor
+behind the board that carries it through the radio's bursts. No battery,
+hub, power switch, plug or screw. It is two halves glued together, in the
+Drifter look: a wild west revolver with a fluted cylinder, a front sight,
+a claw hammer with the rear sight's notch, and alien veins, the outside
+corners of its outline rounded to 4 mm and its grip near an oval. It is
+127 mm long, 105 mm tall and 34 mm wide (36 mm with the side keycaps),
+with a 45 mm reach to the trigger (60 to 70 mm on the modular gun). The
+spare buttons' switches lie deep inside, and their keycaps in wells in the
+side, with 0.9 mm of room on every side of a cap 18 mm wide and for its
+full 4 mm of travel. Keycaps differ: measure
+yours on its switch, from the edge the switch rests on to the cap's top.
+At 17.4 mm it stands 2.2 mm out of the side; the lowest, at 14.6 mm, sits
+0.6 mm below it and still presses. The tallest it takes is 18.4 mm.
+
+    uv run boresight-case build-small --out dist
+    uv run boresight-case build-small my-printer.toml --out dist   # only [printer] is read
+
+This writes `dist/small-esp32-cam/`: `parts/small-left.stl` and
+`parts/small-right.stl`, the optional printed caps
+`parts/small-trigger-mx.stl` and `parts/small-side-button-mx.stl` (3MF beside
+each), `bom.md` and `bom.csv` with the
+wiring table, and `exploded.svg`. `build --all` writes it too, so it is in
+the CI artifact.
+
+**Print** both halves as exported, with supports off: each lies on its
+flat outer side with the seam face up. The pockets and grooves open
+upward, and the button wells open onto the bed.
+
+One colour: PETG, which takes the board's warmth better than PLA. For
+the Drifter look, use two PLA filaments (never PLA with PETG, they do
+not bond): start each half in wood-fill, change to glow-in-the-dark at
+0.8 mm and back to wood-fill at 3.0 mm. The cut lines, the eyes and the
+chamfered edges then glow, for up to 15 g of glow filament a half. Glow
+filament wears out a brass nozzle and wood-fill can clog a 0.4 mm one:
+use a hardened nozzle, of the size the wood-fill's maker asks for. Keep
+a PLA gun out of hot cars and direct sun.
+
+**Wiring.** The steps below solder every wire. To try things out first,
+see "Plugs instead of solder at the board" below. The connections:
+
+- the trigger switch between IO13 and GND: IO13 is the firmware's trigger pin;
+- the spare buttons between IO14 and GND and between IO15 and GND;
+- the cable's red core to 5V and its black core to the GND beside it;
+- the capacitor across those same two pins, its striped side to GND.
+
+One GND wire runs from the GND beside IO0 to button A, on to button B and
+on to the trigger switch. The wiring table in `bom.md` gives each wire's ends
+and cut length. The wires lie in grooves in the left half, up to three
+together, and pass through the switch pockets between them; the right
+half closes over them. The cable runs up the grip, through the trigger
+guard and up behind the board. Hot glue in two wells in the grip locks it
+to the left half, so a pull does not reach the board.
+
+The parts list also names the tools, and the charger and the USB-serial
+adapter you need.
+
+**Assemble** in this order:
+
+1. Print the fit coupon (`boresight-case coupon`) and try a switch in
+   its 14 mm cut-out. If it is tight, file the cut-out: the clearance
+   setting does not change it. The ESP32-CAM should drop through its
+   frame, and the camera's square body (8.5 mm) through the hole beside
+   it: the gun's pockets are the same size. Measure the cable (at most
+   4.5 mm thick) and the capacitor (at most 8 mm across and 15 mm long).
+   Then print both halves, and clean off anything that sags in the two
+   side wells, whose inner ledges print over air.
+2. Flash the ESP32-CAM before anything is soldered to it: "Configure and
+   flash" in the project's main README has the wiring. The USB-serial
+   adapter needs 3.3 V signals, and 5 V for the board's 5V pin: on an
+   adapter's 3.3 V the board browns out. Then take the jumper off IO0
+   and press RST: a new board opens its setup network, Boresight-XXXX,
+   by itself. Start the server on your PC with `--host 0.0.0.0` and a
+   `--token` of your own, join the board's network, and enter your Wi-Fi
+   and the token. The board's red LED then stays on, or flashes once a
+   second. Three flashes and a pause mean a wrong setting, most often
+   the token.
+3. Push the two bare side switches into the left half from outside, each
+   with its two pins toward the top of the gun, until their clips snap,
+   and put their keycaps on. Button A is the one nearer the nose. They
+   cannot go in once they are wired.
+4. On the bench, first cut the USB cable, keep the end with the plug,
+   and strip 40 mm of its jacket. Cut the braid and every core but red
+   and black back to the jacket. Hold the bare ends apart, plug it in,
+   and check with a multimeter that red is +5 V against black: colours
+   can be wrong, so go by the meter. Unplug it. Cut the wires to the
+   lengths in the wiring table. Solder the header ends of the trigger,
+   button A, button B and GND 1 wires, with GND 1 on the GND beside IO0;
+   the cable's red core to 5V and its black core to the GND beside 5V;
+   and the trigger switch's two wires (trigger and GND 3). Leave the GND
+   beside U0T alone: on some boards it is the reset. Solder on the side
+   of each pin, not over its tip. Then solder the capacitor's legs to
+   the same two pins as the cable, the leg beside its stripe to GND and
+   the other to 5V, each inside a piece of the wire's insulation. The
+   wrong way round, it can burst.
+5. Put no memory card in the board: it would stick out into the plastic.
+   Stick the 1 mm foam on the card slot and fold the camera flat over
+   it, the lens forward. Lay the board into the left half with its
+   antenna down, evenly; the ring round the lens goes into its hole in
+   the nose. Lay in the trigger switch, its pins up, with its keycap,
+   then the cable, and each wire in its groove; GND 2 goes between the
+   two side switches. Prop the half so that it does not rock on the
+   keycaps. The capacitor goes into the round pocket behind the board;
+   wrap a thinner one in tape until it does not rattle. Wrap a cable
+   thinner than 4 mm in tape where it crosses the two wells in the grip.
+   Fill the wells with hot glue, level with the seam: that is what holds
+   the cable against a pull. Use a low-temperature glue gun, let the
+   glue cool, and trim it flush.
+6. Solder the loose ends to the side switches' pins, which stand up out
+   of the open half. Button A: its own wire on one pin, GND 1 and GND 2
+   on the other. Button B: its own wire on one pin, GND 2 and GND 3 on
+   the other. Be quick, and keep the iron off the plastic.
+7. With the cable unplugged, put a multimeter's black probe on the GND
+   beside 5V. IO13, IO14 and IO15 must each connect to it only while
+   their button is pressed. 5V, 3V3, VCC and IO0 must never connect to
+   it; the capacitor may make 5V beep for a moment. IO12 must not
+   connect to IO13.
+8. Close the halves dry on their pegs and plug the cable into a 5 V
+   charger that gives at least 1 A, not into a computer. Let it run for
+   10 minutes: the server's log must name the gun and not lose it, and
+   the trigger must fire. Press each side button three times and open
+   `http://localhost:7331/sessions?token=` with your token added, on
+   the PC: under `buttons`, `a` and `b` must both say 3. Then unplug
+   the gun, hold the trigger, plug it in and keep holding until the
+   Boresight-XXXX network appears, about 10 seconds. That is the only
+   way back into a sealed gun.
+9. Glue the gun only when steps 7 and 8 have passed: it does not open
+   again. Open the halves, roughen the seam faces with fine sandpaper
+   and wipe them clean. Glue the seam faces only, with 2-part epoxy:
+   stay 2 mm from the board and switch pockets, and run a thin line 1 mm
+   from the wire and cable grooves. Close them on the pegs and clamp or
+   tape them for as long as the glue's packet says. Tape round the grip
+   gives small hands a better hold.
+
+**Plugs instead of solder at the board.** For experiments, female Dupont
+jumper wires (2.54 mm, one pin each, plugs up to 14.5 mm long) fit on the
+six header pins the gun uses, so the board comes out again. The other
+ends are still soldered. What changes in the steps:
+
+- **The four button wires** (trigger, button A, button B and GND 1): cut
+  the far plug off a jumper. Measure from the front edge of the plug that
+  is left, and make each wire 15 mm longer than its cut length in the
+  wiring table: it leaves the plug at the back and turns round.
+- **Power and the capacitor:** cut two more jumpers 40 mm behind the
+  plug. Solder one to the cable's red core and the capacitor's 5V leg
+  together, and the other to the black core and the leg beside the
+  stripe. Cover both joints with heat-shrink or tape, and lay them in
+  the space behind the board, between the two rows of pins.
+- **Before power:** check each plug against the wiring table. 5V and GND
+  are side by side, and swapped they can destroy the board and burst the
+  capacitor. Then do step 7.
+- **While testing,** hold the halves with tape or rubber bands and skip
+  the glue. Before you glue the gun shut, solder the wires or put a dab
+  of hot glue on every plug: one that works loose inside cannot be
+  reached.
+
+**The camera** is held by its hole and the foam behind it. The opening
+fits the lens the board is sold with (66 degrees); a wide-angle one would
+see the nose.
+
+**What holds the board.** Its edges stand in a slot, with small ridges that
+squeeze it, and solid stops behind its two upper corners take the pull when
+you unplug a wire. Slide it in from the open side, evenly. If it is too
+tight, shave the ridges with a knife; if it is loose, a strip of tape along
+its edge takes up the play.
+
+**The board's two lights.** Each has a window 3.2 mm across. A drop of hot
+glue, or a piece of clear filament glued in, spreads the light and keeps
+dirt out.
+
+- **Red, in the ramp behind the front sight:** the state of the gun. The
+  table under "Watching a camera that has no screen" in the project's main
+  README says what each pattern means.
+- **White, low on the left side near the nose:** the bright flash light on
+  GPIO4, for experiments. Today's firmware keeps it off, since its light can
+  reach the camera. If you use it, make it dim and brief: at full power it
+  is too bright to look at and warms the board.
+
+**Good to know:**
+
+- The two side buttons are set on the PC, in the server's settings file
+  ("The gun's side buttons" in the project's main README): unset, A is
+  a right click and B does nothing. They need firmware 0.2.0 or later,
+  which a glued gun can still get: its setup page installs updates over
+  Wi-Fi. Either button pressed at power-on is harmless: IO15 held low
+  only silences the chip's own boot messages.
+- To change the Wi-Fi or the token, open setup as in step 8. If the
+  power dips while the trigger is held for 5 seconds, setup opens by
+  itself: unplug the gun and plug it in again.
+- Once the cable is soldered on, never connect a USB-serial adapter's 5
+  V to the board: the two supplies would feed each other.
+- The trigger's GND runs through both side buttons' pins, so a bad joint
+  there stops the trigger too.
+- Once glued, the gun is sealed: a fault, or a damaged cable, means a
+  new pair of halves.
+- Instead of buying keycaps you can print them: `small-trigger-mx.stl` once,
+  a curved trigger, and `small-side-button-mx.stl` twice. They push onto the
+  stem of an MX switch. The trigger's tip points down and forward, and the
+  side button's long side lies along the gun. Try each on a loose switch
+  first: it must go on by hand, stay on, and come back up when pressed. Scrape
+  a tight slot with a knife tip; a drop of glue holds a loose cap, but keep it
+  out of the switch.
+- The gun is not for children under 3: a keycap can be pulled off and
+  swallowed. An older child should use it with an adult nearby, on a
+  cable no longer than needed.
 
 ## What only a printed gun can confirm
 
@@ -556,3 +938,25 @@ disagrees. Each item names the scenario of the specification it confirms.
   two-colour gun*)
 - [ ] After a restyle the aim point is unchanged (*Restyling keeps the
   zero*)
+
+**The small gun**
+
+Items without a scenario are bench checks from the change's task list.
+
+- [ ] Both halves print as exported with supports off (*Slicing with
+  supports off*)
+- [ ] The side switches snap in from outside, and their wires solder in
+  place without marking the plastic (*Building it in order*)
+- [ ] Each button connects its pin to GND only while pressed, before
+  gluing (*A bad joint is found before the glue*)
+- [ ] Closed dry, with Wi-Fi already set up: the stream shows, the trigger
+  fires, and the trigger held for 5 seconds from power-on opens setup
+  (*Setup mode still opens*)
+- [ ] Closed dry, nothing rattles, and all three keycaps press freely
+  (*Nothing rattles*, *Full travel*)
+- [ ] Glued, after 30 minutes of streaming, the shell is no more than
+  15 °C above the room: ____ °C
+- [ ] Glued, a 30 N pull on the cable below the grip leaves the board
+  powered and the cable unmoved (*A pull on the cable*)
+- [ ] Ten minutes of streaming on the chosen cable without a brownout
+  reset: cable ____
