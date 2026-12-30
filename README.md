@@ -14,6 +14,70 @@ over the same socket and wires to the shell's real trigger — see
 
 Works with NES emulators, MAME, and anything with mouse aim.
 
+## Quick start: the ESP32-CAM gun
+
+From a bare board to the first shot. To use a phone instead, see
+[The phone client](#the-phone-client).
+
+**1. Set up the PC**, once. `overlay` draws the markers on the screen, so
+there is nothing to print:
+
+    uv sync --extra overlay
+
+Put this in `.boresight/config.toml`, with a token of your own (letters,
+digits and `- . _ ~`):
+
+```toml
+[server]
+host = "0.0.0.0"
+token = "choose-your-own"
+
+[view]
+marker_source = "screen"
+```
+
+On Linux the server also needs access to
+[`/dev/uinput`](#running-the-server-current-slice), and port 7331 may need
+[opening in the firewall](#opening-the-port-in-the-firewall).
+
+**2. Flash the board**, before soldering anything to it: see
+[Configure and flash](#configure-and-flash) for the wiring and the
+command. Then take the jumper off IO0 and power the board from 5 V.
+
+**3. Start the server** in your desktop session. Eight tags appear round
+the screen:
+
+    uv run boresight
+
+**4. Connect the board to your Wi-Fi.** A new board opens a network of its
+own, `Boresight-XXXX`. Join it from a phone, and on the page that opens
+pick your Wi-Fi (2.4 GHz only), type its password and the token from step
+1, leave the address empty, and tap **Save and restart**. More in
+[Setup mode](#setup-mode).
+
+**5. Aim and shoot.** Point the camera at the screen: the red LED turns
+solid and the cursor follows. The trigger, or a wire from IO13 to GND, is
+the mouse button. Run games in a borderless window, as exclusive
+fullscreen hides the tags.
+
+**If it does not work**, look at the red LED:
+
+| LED | What to do |
+| --- | --- |
+| Slow blink, for long | It cannot join the Wi-Fi: check the name and password, and that the network has 2.4 GHz |
+| Fast blink, for long | It cannot reach the server: check that it runs, the firewall, and that both are on one network. Or enter the PC's address in setup mode |
+| Three flashes, pause | A wrong setting, most often the token |
+| Brief flash each second | It sees no tags: step back, or turn toward the screen |
+
+**To change or reset the Wi-Fi**, hold the trigger (or join IO13 to GND)
+for 5 seconds from power-on, until the LED gives two flashes every 2
+seconds, and join `Boresight-XXXX` again. **Save and restart** keeps a
+token you leave empty; **Reset to build defaults** erases every setting.
+If setup mode does not open, erase the settings, but not the firmware,
+through the adapter, wired as for flashing:
+
+    uvx esptool -p /dev/ttyUSB0 --chip esp32 erase-region 0x9000 0x6000
+
 ## Why
 
 The original NES Zapper worked by CRT raster timing — the console flashed
