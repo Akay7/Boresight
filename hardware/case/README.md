@@ -688,13 +688,16 @@ adapter you need.
    beside 5V. IO13, IO14 and IO15 must each connect to it only while
    their button is pressed. 5V, 3V3, VCC and IO0 must never connect to
    it; the capacitor may make 5V beep for a moment. IO12 must not
-   connect to IO13. Nothing else tests the two side buttons.
+   connect to IO13.
 8. Close the halves dry on their pegs and plug the cable into a 5 V
    charger that gives at least 1 A, not into a computer. Let it run for
    10 minutes: the server's log must name the gun and not lose it, and
-   the trigger must fire. Then unplug it, hold the trigger, plug it in
-   and keep holding until the Boresight-XXXX network appears, about 10
-   seconds. That is the only way back into a sealed gun.
+   the trigger must fire. Press each side button three times and open
+   `http://localhost:7331/sessions?token=` with your token added, on
+   the PC: under `buttons`, `a` and `b` must both say 3. Then unplug
+   the gun, hold the trigger, plug it in and keep holding until the
+   Boresight-XXXX network appears, about 10 seconds. That is the only
+   way back into a sealed gun.
 9. Glue the gun only when steps 7 and 8 have passed: it does not open
    again. Open the halves, roughen the seam faces with fine sandpaper
    and wipe them clean. Glue the seam faces only, with 2-part epoxy:
@@ -749,9 +752,10 @@ dirt out.
 
 **Good to know:**
 
-- The two spare buttons do nothing until a firmware change gives them
-  actions, and today's firmware refuses IO15 as a button pin. A glued
-  gun can still take that firmware: its setup page installs updates over
+- The two side buttons are set on the PC, in the server's settings file
+  ("The gun's side buttons" in the project's main README): unset, A is
+  a right click and B does nothing. They need firmware 0.2.0 or later,
+  which a glued gun can still get: its setup page installs updates over
   Wi-Fi. Either button pressed at power-on is harmless: IO15 held low
   only silences the chip's own boot messages.
 - To change the Wi-Fi or the token, open setup as in step 8. If the

@@ -7,7 +7,7 @@ coordinate normalisation, button sequences -- be tested on Linux with a
 recording fake, since nothing here can run against a real Windows
 desktop in this project's CI.
 
-Plain ctypes, not pywin32: the backend needs four functions, and the
+Plain ctypes, not pywin32: the backend needs a handful of functions, and the
 core install deliberately stays free of heavy dependencies.
 """
 
@@ -21,18 +21,27 @@ from typing import Protocol
 from boresight.inject import (
     DEFAULT_REL_SCALE,
     CursorBackendUnavailable,
+    HeldKeys,
     Rect,
 )
+from boresight.keys import Key
 
 log = logging.getLogger(__name__)
 
 INPUT_MOUSE = 0
+INPUT_KEYBOARD = 1
 
 MOUSEEVENTF_MOVE = 0x0001
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_RIGHTDOWN = 0x0008
+MOUSEEVENTF_RIGHTUP = 0x0010
 MOUSEEVENTF_VIRTUALDESK = 0x4000
 MOUSEEVENTF_ABSOLUTE = 0x8000
+
+KEYEVENTF_EXTENDEDKEY = 0x0001
+KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_SCANCODE = 0x0008
 
 # Absolute coordinates are 0..65535 across the (virtual) desktop.
 ABSOLUTE_MAX = 65535
@@ -86,8 +95,6 @@ class MOUSEINPUT(ctypes.Structure):
 
 
 class KEYBDINPUT(ctypes.Structure):
-    # Never sent. Present so the union has its real size whatever the
-    # largest member turns out to be on a given pointer width.
     _fields_ = [
         ("wVk", ctypes.c_uint16),
         ("wScan", ctypes.c_uint16),
@@ -108,6 +115,17 @@ class INPUT(ctypes.Structure):
 
 def mouse_input(flags: int, dx: int = 0, dy: int = 0) -> INPUT:
     return INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(dx=dx, dy=dy, dwFlags=flags))
+
+
+def key_input(key: Key, down: bool) -> INPUT:
+    # By scan code: many games read the keyboard at that level and never
+    # see a key sent as a virtual key alone.
+    flags = KEYEVENTF_SCANCODE
+    if key.extended:
+        flags |= KEYEVENTF_EXTENDEDKEY
+    if not down:
+        flags |= KEYEVENTF_KEYUP
+    return INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(wScan=key.windows, dwFlags=flags))
 
 
 def to_absolute(pixel: int, origin: int, size: int) -> int:
@@ -228,7 +246,7 @@ class User32Api:
 
 
 class Win32CursorBackend:
-    """Moves the cursor and presses the left button with `SendInput`."""
+    """Moves the cursor and presses its buttons with `SendInput`."""
 
     def __init__(
         self,
@@ -252,6 +270,7 @@ class Win32CursorBackend:
         self._rel_scale = rel_scale
         self._last_position: tuple[float, float] | None = None
         self._held = False
+        self._right_held = False
         self._warned_blocked = False
 
     def displays(self) -> list:
@@ -332,6 +351,14 @@ class Win32CursorBackend:
         self._send(mouse_input(MOUSEEVENTF_LEFTUP))
         self._held = False
 
+    def press_right(self) -> None:
+        self._send(mouse_input(MOUSEEVENTF_RIGHTDOWN))
+        self._right_held = True
+
+    def release_right(self) -> None:
+        self._send(mouse_input(MOUSEEVENTF_RIGHTUP))
+        self._right_held = False
+
     def idle(self) -> None:
         # The OS cursor is the mouse's: it stays where it was put.
         pass
@@ -339,3 +366,16 @@ class Win32CursorBackend:
     def close(self) -> None:
         if self._held:
             self.release()
+        if self._right_held:
+            self.release_right()
+
+
+class Win32KeyboardBackend(HeldKeys):
+    """Presses keys with `SendInput`, by their scan code."""
+
+    def __init__(self, api: Win32Api | None = None) -> None:
+        super().__init__()
+        self._api = api if api is not None else User32Api()
+
+    def _send(self, key: Key, down: bool) -> None:
+        self._api.send_input([key_input(key, down)])

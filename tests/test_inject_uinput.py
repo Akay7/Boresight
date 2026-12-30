@@ -15,7 +15,12 @@ import pytest
 
 evdev = pytest.importorskip("evdev", reason="uinput backend requires evdev (Linux)")
 
-from boresight.inject import UinputCursorBackend  # noqa: E402
+from boresight.inject import (  # noqa: E402
+    CursorBackendUnavailable,
+    UinputCursorBackend,
+    UinputKeyboardBackend,
+)
+from boresight.keys import KEYS  # noqa: E402
 
 
 class FakeUInput:
@@ -363,3 +368,139 @@ def test_close_leaves_proximity(fake_uinput) -> None:
     backend.close()
 
     assert _pen_proximity(pen) == [0]
+
+
+# -- the right button ----------------------------------------------------
+
+
+def _buttons(fake: FakeUInput) -> list[tuple[int, int]]:
+    codes = {evdev.ecodes.BTN_TOUCH, evdev.ecodes.BTN_STYLUS2}
+    return [(c, value) for _, c, value in _writes(fake) if c in codes]
+
+
+def _hovering_pen(fake_uinput) -> tuple[UinputCursorBackend, FakeUInput]:
+    backend = UinputCursorBackend()
+    backend.move_absolute(0.5, 0.5)
+    pen = fake_uinput[0]
+    pen.events.clear()
+    return backend, pen
+
+
+def test_the_right_button_is_the_pens_second_one(fake_uinput) -> None:
+    """On the pen, so it lands where the pen hovers, and with no move."""
+    backend, pen = _hovering_pen(fake_uinput)
+    second = evdev.ecodes.BTN_STYLUS2
+    assert second in pen.capabilities[evdev.ecodes.EV_KEY]
+
+    backend.press_right()
+    backend.press_right()
+    backend.release_right()
+    backend.release_right()
+
+    key = evdev.ecodes.EV_KEY
+    assert pen.events == [(key, second, 1), ("SYN",), (key, second, 0), ("SYN",)]
+    assert fake_uinput[1].events == []
+
+
+def test_the_right_button_leaves_a_held_tip_down(fake_uinput) -> None:
+    backend, pen = _hovering_pen(fake_uinput)
+    touch, second = evdev.ecodes.BTN_TOUCH, evdev.ecodes.BTN_STYLUS2
+
+    backend.press()
+    backend.press_right()
+    backend.release_right()
+    backend.release()
+
+    assert _buttons(pen) == [(touch, 1), (second, 1), (second, 0), (touch, 0)]
+
+
+def test_a_right_click_with_nothing_aiming_clicks_nowhere(fake_uinput) -> None:
+    backend, pen = _hovering_pen(fake_uinput)
+    backend.idle()
+
+    backend.press_right()
+    backend.release_right()
+
+    assert _buttons(pen) == []
+
+
+def test_idle_keeps_a_held_right_button_until_it_is_released(fake_uinput) -> None:
+    backend, pen = _hovering_pen(fake_uinput)
+    backend.press_right()
+
+    backend.idle()
+    assert _pen_proximity(pen) == []
+
+    backend.release_right()
+    backend.idle()
+    assert _pen_proximity(pen) == [0]
+
+
+def test_close_releases_a_held_right_button_first(fake_uinput) -> None:
+    backend, pen = _hovering_pen(fake_uinput)
+    backend.press_right()
+    pen.events.clear()
+
+    backend.close()
+
+    assert _buttons(pen) == [(evdev.ecodes.BTN_STYLUS2, 0)]
+    assert _pen_proximity(pen) == [0]
+
+
+# -- the keyboard --------------------------------------------------------
+
+
+def test_the_keyboard_is_a_device_of_its_own_with_every_key(fake_uinput) -> None:
+    UinputCursorBackend()
+    UinputKeyboardBackend()
+
+    pen, mouse, keyboard = fake_uinput
+    assert keyboard.name == "boresight-keyboard"
+    assert len({pen.product, mouse.product, keyboard.product}) == 3
+    codes = set(keyboard.capabilities[evdev.ecodes.EV_KEY])
+    assert codes >= {key.linux for key in KEYS.values()}
+    # What udev asks of a device before it calls it a keyboard.
+    assert codes >= set(range(1, 32))
+    # And only keys: nothing that would make it a pointer.
+    assert set(keyboard.capabilities) == {evdev.ecodes.EV_KEY}
+    assert max(codes) < evdev.ecodes.BTN_MISC
+
+
+def test_a_key_goes_down_once_and_up_once(fake_uinput) -> None:
+    keyboard = UinputKeyboardBackend()
+
+    keyboard.press("space")
+    keyboard.press("space")
+    keyboard.release("space")
+    keyboard.release("space")
+
+    key, space = evdev.ecodes.EV_KEY, evdev.ecodes.KEY_SPACE
+    assert fake_uinput[0].events == [
+        (key, space, 1),
+        ("SYN",),
+        (key, space, 0),
+        ("SYN",),
+    ]
+
+
+def test_closing_the_keyboard_releases_what_is_held(fake_uinput) -> None:
+    keyboard = UinputKeyboardBackend()
+    keyboard.press("r")
+    keyboard.press("left-shift")
+    keyboard.release("r")
+    device = fake_uinput[0]
+    device.events.clear()
+
+    keyboard.close()
+
+    assert _writes(device) == [(evdev.ecodes.EV_KEY, evdev.ecodes.KEY_LEFTSHIFT, 0)]
+    assert device.closed
+
+
+def test_a_keyboard_that_cannot_be_opened_says_why(monkeypatch) -> None:
+    def refuse(*args, **kwargs):
+        raise PermissionError("no")
+
+    monkeypatch.setattr(evdev, "UInput", refuse)
+    with pytest.raises(CursorBackendUnavailable, match="/dev/uinput.*buttons"):
+        UinputKeyboardBackend()

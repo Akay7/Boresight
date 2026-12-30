@@ -130,8 +130,26 @@ menu "Boresight camera"
             default 13
             help
                 Wire the button between this pin and GND; the internal
-                pull-up is used. On the AI-Thinker board only 13 and 14
-                are free -- any other pin is refused at boot.
+                pull-up is used. On the AI-Thinker board only 13, 14 and
+                15 can take a button -- any other pin is refused at boot.
+
+        config BORESIGHT_BUTTON_A_GPIO
+            int "Side button A GPIO (-1: none)"
+            range -1 39
+            default 14
+            help
+                Wired as the trigger is. What it does is set on the
+                server ([buttons] in its settings file), not here. With
+                nothing wired to the pin it is never pressed; -1 leaves
+                the pin alone, for something else.
+
+        config BORESIGHT_BUTTON_B_GPIO
+            int "Side button B GPIO (-1: none)"
+            range -1 39
+            default 15
+            help
+                As button A. GPIO15 held to GND at power-on only
+                silences the chip's own boot messages.
 
         config BORESIGHT_DEBOUNCE_MS
             int "Button debounce (ms)"

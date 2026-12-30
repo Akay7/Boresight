@@ -19,30 +19,44 @@ from boresight.inject import (
     CursorBackendUnavailable,
     Rect,
     default_cursor_backend,
+    default_keyboard_backend,
 )
 from boresight.inject_darwin import (
     ACCESSIBILITY_HINT,
     CGPoint,
     CGRect,
     QuartzCursorBackend,
+    QuartzKeyboardBackend,
     kCGEventLeftMouseDown,
     kCGEventLeftMouseDragged,
     kCGEventLeftMouseUp,
     kCGEventMouseMoved,
+    kCGEventRightMouseDown,
+    kCGEventRightMouseDragged,
+    kCGEventRightMouseUp,
+    kCGMouseButtonLeft,
+    kCGMouseButtonRight,
     kCGMouseEventClickState,
     kCGMouseEventDeltaX,
     kCGMouseEventDeltaY,
 )
 from boresight.inject_win32 import (
     INPUT,
+    INPUT_KEYBOARD,
     INPUT_MOUSE,
+    KEYEVENTF_EXTENDEDKEY,
+    KEYEVENTF_KEYUP,
+    KEYEVENTF_SCANCODE,
     MOUSEEVENTF_ABSOLUTE,
     MOUSEEVENTF_LEFTDOWN,
     MOUSEEVENTF_LEFTUP,
     MOUSEEVENTF_MOVE,
+    MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP,
     MOUSEEVENTF_VIRTUALDESK,
     MOUSEINPUT,
     Win32CursorBackend,
+    Win32KeyboardBackend,
     to_absolute,
 )
 
@@ -93,6 +107,22 @@ def test_an_unknown_platform_fails_naming_it() -> None:
         default_cursor_backend("freebsd14")
 
 
+@pytest.mark.parametrize(
+    ("platform", "module", "name"),
+    [
+        ("linux", "boresight.inject", "UinputKeyboardBackend"),
+        ("win32", "boresight.inject_win32", "Win32KeyboardBackend"),
+        ("darwin", "boresight.inject_darwin", "QuartzKeyboardBackend"),
+    ],
+)
+def test_the_default_keyboard_follows_the_platform(
+    monkeypatch, platform: str, module: str, name: str
+) -> None:
+    sentinel = object()
+    monkeypatch.setattr(f"{module}.{name}", lambda: sentinel)
+    assert default_keyboard_backend(platform) is sentinel
+
+
 # -- Windows -----------------------------------------------------------
 
 
@@ -109,6 +139,8 @@ class FakeWin32Api:
         self.dpi_aware = False
         self.metrics_read_before_dpi = False
         self.batches: list[list[tuple[int, int, int]]] = []
+        # (scan code, flags, virtual key), one per key input.
+        self.keys: list[tuple[int, int, int]] = []
 
     def make_dpi_aware(self) -> None:
         self.dpi_aware = True
@@ -128,6 +160,9 @@ class FakeWin32Api:
         ]
 
     def send_input(self, inputs) -> int:
+        if inputs[0].type == INPUT_KEYBOARD:
+            self.keys += [(i.ki.wScan, i.ki.dwFlags, i.ki.wVk) for i in inputs]
+            return len(inputs)
         for item in inputs:
             assert item.type == INPUT_MOUSE
         self.batches.append([(i.mi.dwFlags, i.mi.dx, i.mi.dy) for i in inputs])
@@ -300,6 +335,44 @@ def test_the_real_windows_api_reads_the_desktop() -> None:
     assert desktop.width >= primary.width >= 0
 
 
+def test_the_windows_right_button_is_apart_from_the_left() -> None:
+    api = FakeWin32Api()
+    backend = Win32CursorBackend(api)
+
+    backend.press()
+    backend.press_right()
+    backend.release_right()
+    backend.press_right()
+    backend.close()
+
+    assert api.events == [
+        (MOUSEEVENTF_LEFTDOWN, 0, 0),
+        (MOUSEEVENTF_RIGHTDOWN, 0, 0),
+        (MOUSEEVENTF_RIGHTUP, 0, 0),
+        (MOUSEEVENTF_RIGHTDOWN, 0, 0),
+        (MOUSEEVENTF_LEFTUP, 0, 0),
+        (MOUSEEVENTF_RIGHTUP, 0, 0),
+    ]
+
+
+def test_windows_keys_are_scan_codes_and_extended_where_they_are() -> None:
+    api = FakeWin32Api()
+    keyboard = Win32KeyboardBackend(api)
+
+    keyboard.press("r")
+    keyboard.release("r")
+    keyboard.press("up")
+    keyboard.close()
+
+    extended = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY
+    assert api.keys == [
+        (0x13, KEYEVENTF_SCANCODE, 0),
+        (0x13, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP, 0),
+        (0x48, extended, 0),
+        (0x48, extended | KEYEVENTF_KEYUP, 0),
+    ]
+
+
 # -- macOS -------------------------------------------------------------
 
 
@@ -315,6 +388,8 @@ class FakeQuartzApi:
         self.cursor = cursor
         self.requested = False
         self.events: list[tuple[int, float, float, dict[int, int]]] = []
+        self.buttons: list[int] = []
+        self.keys: list[tuple[int, bool]] = []
 
     def can_post_events(self) -> bool:
         return self.allowed
@@ -331,8 +406,14 @@ class FakeQuartzApi:
     def cursor_location(self) -> tuple[float, float]:
         return self.cursor
 
-    def post_mouse_event(self, event_type, x, y, fields) -> None:
+    def post_mouse_event(
+        self, event_type, x, y, fields, button=kCGMouseButtonLeft
+    ) -> None:
         self.events.append((event_type, x, y, dict(fields)))
+        self.buttons.append(button)
+
+    def post_key_event(self, code, down) -> None:
+        self.keys.append((code, down))
 
     @property
     def types(self) -> list[int]:
@@ -434,6 +515,57 @@ def test_closing_a_mac_backend_releases_a_held_button() -> None:
     backend.press()
     backend.close()
     assert api.types == [kCGEventLeftMouseDown, kCGEventLeftMouseUp]
+
+
+def test_a_mac_right_button_drags_only_while_it_is_alone() -> None:
+    api = FakeQuartzApi()
+    backend = QuartzCursorBackend(api)
+    backend.move_absolute(0.1, 0.1)
+
+    backend.press_right()
+    backend.move_absolute(0.2, 0.2)
+    backend.press()
+    backend.move_absolute(0.3, 0.3)
+    backend.release()
+    backend.release_right()
+    backend.move_absolute(0.4, 0.4)
+
+    left, right = kCGMouseButtonLeft, kCGMouseButtonRight
+    assert list(zip(api.types, api.buttons, strict=True)) == [
+        (kCGEventMouseMoved, left),
+        (kCGEventRightMouseDown, right),
+        (kCGEventRightMouseDragged, right),
+        (kCGEventLeftMouseDown, left),
+        (kCGEventLeftMouseDragged, left),
+        (kCGEventLeftMouseUp, left),
+        (kCGEventRightMouseUp, right),
+        (kCGEventMouseMoved, left),
+    ]
+    # Pressed where the cursor was, as the primary button is.
+    assert api.events[1][1:] == (*api.events[0][1:3], {kCGMouseEventClickState: 1})
+
+
+def test_closing_a_mac_backend_releases_both_buttons() -> None:
+    api = FakeQuartzApi()
+    backend = QuartzCursorBackend(api)
+    backend.press()
+    backend.press_right()
+
+    backend.close()
+
+    assert api.types[2:] == [kCGEventLeftMouseUp, kCGEventRightMouseUp]
+
+
+def test_mac_keys_are_key_codes_released_on_close() -> None:
+    api = FakeQuartzApi()
+    keyboard = QuartzKeyboardBackend(api)
+
+    keyboard.press("a")
+    keyboard.release("a")
+    keyboard.press("up")
+    keyboard.close()
+
+    assert api.keys == [(0, True), (0, False), (126, True), (126, False)]
 
 
 def test_mac_relative_mode_carries_the_delta_on_the_move() -> None:

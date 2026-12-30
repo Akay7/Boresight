@@ -20,8 +20,10 @@ from typing import Protocol
 from boresight.inject import (
     DEFAULT_REL_SCALE,
     CursorBackendUnavailable,
+    HeldKeys,
     Rect,
 )
+from boresight.keys import Key
 
 # More than any desk will have; CGGetActiveDisplayList fills up to this.
 MAX_DISPLAYS = 32
@@ -29,10 +31,14 @@ MAX_DISPLAYS = 32
 # CGEventType
 kCGEventLeftMouseDown = 1
 kCGEventLeftMouseUp = 2
+kCGEventRightMouseDown = 3
+kCGEventRightMouseUp = 4
 kCGEventMouseMoved = 5
 kCGEventLeftMouseDragged = 6
+kCGEventRightMouseDragged = 7
 
 kCGMouseButtonLeft = 0
+kCGMouseButtonRight = 1
 kCGHIDEventTap = 0
 
 # CGEventField
@@ -73,8 +79,14 @@ class QuartzApi(Protocol):
     def displays(self) -> list[tuple[int, Rect, bool]]: ...
     def cursor_location(self) -> tuple[float, float]: ...
     def post_mouse_event(
-        self, event_type: int, x: float, y: float, fields: dict[int, int]
+        self,
+        event_type: int,
+        x: float,
+        y: float,
+        fields: dict[int, int],
+        button: int = kCGMouseButtonLeft,
     ) -> None: ...
+    def post_key_event(self, code: int, down: bool) -> None: ...
 
 
 def _framework(name: str) -> ctypes.CDLL:
@@ -99,6 +111,12 @@ class CoreGraphicsApi:
             ctypes.c_uint32,
         ]
         cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+        cg.CGEventCreateKeyboardEvent.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint16,
+            ctypes.c_bool,
+        ]
+        cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
         cg.CGEventSetIntegerValueField.argtypes = [
             ctypes.c_void_p,
             ctypes.c_uint32,
@@ -178,10 +196,15 @@ class CoreGraphicsApi:
         return (point.x, point.y)
 
     def post_mouse_event(
-        self, event_type: int, x: float, y: float, fields: dict[int, int]
+        self,
+        event_type: int,
+        x: float,
+        y: float,
+        fields: dict[int, int],
+        button: int = kCGMouseButtonLeft,
     ) -> None:
         event = self._cg.CGEventCreateMouseEvent(
-            None, event_type, CGPoint(x, y), kCGMouseButtonLeft
+            None, event_type, CGPoint(x, y), button
         )
         if not event:
             return
@@ -192,9 +215,18 @@ class CoreGraphicsApi:
         finally:
             self._cf.CFRelease(event)
 
+    def post_key_event(self, code: int, down: bool) -> None:
+        event = self._cg.CGEventCreateKeyboardEvent(None, code, down)
+        if not event:
+            return
+        try:
+            self._cg.CGEventPost(kCGHIDEventTap, event)
+        finally:
+            self._cf.CFRelease(event)
+
 
 class QuartzCursorBackend:
-    """Moves the cursor and presses the left button with Quartz events."""
+    """Moves the cursor and presses its buttons with Quartz events."""
 
     def __init__(
         self,
@@ -219,6 +251,7 @@ class QuartzCursorBackend:
         # press or release is posted there.
         self._location: tuple[float, float] | None = None
         self._held = False
+        self._right_held = False
 
     def displays(self) -> list:
         from boresight.displays import Display
@@ -254,21 +287,27 @@ class QuartzCursorBackend:
             if rel_x or rel_y:
                 fields = {kCGMouseEventDeltaX: rel_x, kCGMouseEventDeltaY: rel_y}
         location = self._target.point(x, y)
-        # A plain move while the button is down is not a drag to macOS
+        # A plain move while a button is down is not a drag to macOS
         # applications: they only see one from the dragged event type.
-        event_type = kCGEventLeftMouseDragged if self._held else kCGEventMouseMoved
-        self._api.post_mouse_event(event_type, *location, fields)
+        # With both down it is the primary button's.
+        if self._right_held and not self._held:
+            self._api.post_mouse_event(
+                kCGEventRightMouseDragged, *location, fields, kCGMouseButtonRight
+            )
+        else:
+            event_type = kCGEventLeftMouseDragged if self._held else kCGEventMouseMoved
+            self._api.post_mouse_event(event_type, *location, fields)
         self._last_position = (x, y)
         self._location = location
 
-    def _button(self, event_type: int) -> None:
+    def _button(self, event_type: int, button: int = kCGMouseButtonLeft) -> None:
         if self._location is None:
             # Nothing placed the cursor yet, so press where it is.
             self._location = self._api.cursor_location()
         # Click state 1: a single click. Some applications ignore a
         # button event whose click count is left at zero.
         self._api.post_mouse_event(
-            event_type, *self._location, {kCGMouseEventClickState: 1}
+            event_type, *self._location, {kCGMouseEventClickState: 1}, button
         )
 
     def click(self) -> None:
@@ -283,6 +322,14 @@ class QuartzCursorBackend:
         self._button(kCGEventLeftMouseUp)
         self._held = False
 
+    def press_right(self) -> None:
+        self._button(kCGEventRightMouseDown, kCGMouseButtonRight)
+        self._right_held = True
+
+    def release_right(self) -> None:
+        self._button(kCGEventRightMouseUp, kCGMouseButtonRight)
+        self._right_held = False
+
     def idle(self) -> None:
         # The OS cursor is the mouse's: it stays where it was put.
         pass
@@ -290,3 +337,20 @@ class QuartzCursorBackend:
     def close(self) -> None:
         if self._held:
             self.release()
+        if self._right_held:
+            self.release_right()
+
+
+class QuartzKeyboardBackend(HeldKeys):
+    """Presses keys with Quartz events.
+
+    Needs the permission the cursor needs, which the server has checked
+    by the time it makes a keyboard.
+    """
+
+    def __init__(self, api: QuartzApi | None = None) -> None:
+        super().__init__()
+        self._api = api if api is not None else CoreGraphicsApi()
+
+    def _send(self, key: Key, down: bool) -> None:
+        self._api.post_key_event(key.mac, down)

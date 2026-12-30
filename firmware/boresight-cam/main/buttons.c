@@ -4,10 +4,13 @@
  * An edge interrupt wakes a high-priority task, which samples the pin
  * every millisecond until the debouncer settles, then sleeps until the
  * next edge. The trigger's latency is therefore the debounce time plus at
- * most one frame send, never a frame period. The trigger sends `down` on
- * press and `up` on release, so holding it holds the button.
+ * most one frame send, never a frame period. Every button sends `down` on
+ * press and `up` on release, so holding it holds whatever the server makes
+ * of it: the trigger is the left mouse button there, and a side button is
+ * what the server's settings say.
  */
 #include <stddef.h>
+#include <string.h>
 
 #include "boresight_cam.h"
 #include "driver/gpio.h"
@@ -18,14 +21,12 @@
 
 static const char *TAG = "buttons";
 
-typedef enum {
-    BUTTON_ACTION_TRIGGER = 0,
-} button_action_t;
-
 typedef struct {
     const char *name;
-    int gpio;
-    button_action_t action;
+    int gpio; /* negative: not wired, and left alone */
+    /* The server's name for a side button; NULL for the trigger, which has
+     * messages of its own. */
+    const char *side;
     bp_debouncer_t debouncer;
     /* The link session a `down` went out on, 0 if none is outstanding.
      * An `up` is sent only on that same session: after a reconnect the
@@ -33,12 +34,11 @@ typedef struct {
     uint32_t down_session;
 } button_t;
 
-/* One entry per wired button. Only the trigger has an action: any other
- * needs a control message the server understands first. */
 static button_t s_buttons[] = {
     {.name = "trigger",
-     .gpio = CONFIG_BORESIGHT_TRIGGER_GPIO,
-     .action = BUTTON_ACTION_TRIGGER},
+     .gpio = CONFIG_BORESIGHT_TRIGGER_GPIO},
+    {.name = "side A", .gpio = CONFIG_BORESIGHT_BUTTON_A_GPIO, .side = "a"},
+    {.name = "side B", .gpio = CONFIG_BORESIGHT_BUTTON_B_GPIO, .side = "b"},
 };
 #define BUTTON_COUNT (sizeof s_buttons / sizeof s_buttons[0])
 
@@ -49,14 +49,23 @@ static TaskHandle_t s_task;
  * read is replaced; everything the level feeds is the real code. */
 static volatile bool s_injected[BUTTON_COUNT];
 
-void buttons_inject(size_t index, bool pressed)
+bool buttons_inject(const char *button, bool pressed)
 {
-    if (index >= BUTTON_COUNT || s_task == NULL) {
-        return;
+    for (size_t i = 0; i < BUTTON_COUNT; i++) {
+        const char *side = s_buttons[i].side;
+        bool named = button == NULL ? side == NULL
+                                    : side != NULL && strcmp(side, button) == 0;
+        if (!named) {
+            continue;
+        }
+        s_injected[i] = pressed;
+        if (s_task != NULL) {
+            /* What the edge interrupt does on a board. */
+            xTaskNotifyGive(s_task);
+        }
+        return true;
     }
-    s_injected[index] = pressed;
-    /* What the edge interrupt does on a board. */
-    xTaskNotifyGive(s_task);
+    return false;
 }
 #endif
 
@@ -68,8 +77,16 @@ static void IRAM_ATTR on_edge(void *arg)
     portYIELD_FROM_ISR(woken);
 }
 
+static bool is_wired(const button_t *button)
+{
+    return button->gpio >= 0;
+}
+
 static bool is_pressed(const button_t *button)
 {
+    if (!is_wired(button)) {
+        return false;
+    }
 #if CONFIG_BORESIGHT_EMULATOR
     return s_injected[button - s_buttons];
 #else
@@ -79,44 +96,40 @@ static bool is_pressed(const button_t *button)
 
 static void press(button_t *button)
 {
-    switch (button->action) {
-    case BUTTON_ACTION_TRIGGER:
-        /* Not queued for later: a press delivered after a reconnect lands
-         * wherever the cursor happens to be by then. */
-        if (!link_is_streaming()) {
-            ESP_LOGW(TAG, "%s pressed while disconnected: discarded", button->name);
-            return;
-        }
-        /* Recorded even if the send fails: a failed send may still have
-         * reached the server, and an `up` it did not need is ignored,
-         * while a missing one would leave the button down. */
-        button->down_session = link_session_id();
-        if (link_send_trigger_down(CONFIG_BORESIGHT_SEND_TIMEOUT_MS + 50) != ESP_OK) {
-            ESP_LOGW(TAG, "%s press was not delivered", button->name);
-        }
-        break;
+    /* Not queued for later: a press delivered after a reconnect lands
+     * wherever the cursor happens to be by then. */
+    if (!link_is_streaming()) {
+        ESP_LOGW(TAG, "%s pressed while disconnected: discarded", button->name);
+        return;
+    }
+    /* Recorded even if the send fails: a failed send may still have
+     * reached the server, and an `up` it did not need is ignored, while a
+     * missing one would leave the button down. */
+    button->down_session = link_session_id();
+    if (link_send_down(button->side, CONFIG_BORESIGHT_SEND_TIMEOUT_MS + 50) != ESP_OK) {
+        ESP_LOGW(TAG, "%s press was not delivered", button->name);
     }
 }
 
 static void release(button_t *button)
 {
-    switch (button->action) {
-    case BUTTON_ACTION_TRIGGER: {
-        uint32_t session = button->down_session;
-        button->down_session = 0;
-        if (session == 0 || session != link_session_id() || !link_is_streaming()) {
-            /* Never pressed on this connection, or the connection it was
-             * pressed on is gone and took the hold with it. */
-            return;
-        }
-        if (link_send_text(BP_TRIGGER_UP_MESSAGE,
-                           CONFIG_BORESIGHT_SEND_TIMEOUT_MS + 50) != ESP_OK) {
-            /* The server lets go on its own once this session ends or
-             * goes quiet; nothing better to do from here. */
-            ESP_LOGW(TAG, "%s release was not delivered", button->name);
-        }
-        break;
+    uint32_t session = button->down_session;
+    button->down_session = 0;
+    if (session == 0 || session != link_session_id() || !link_is_streaming()) {
+        /* Never pressed on this connection, or the connection it was
+         * pressed on is gone and took the hold with it. */
+        return;
     }
+    char side_up[64];
+    const char *up = BP_TRIGGER_UP_MESSAGE;
+    if (button->side != NULL) {
+        bp_format_button(side_up, sizeof side_up, button->side, false);
+        up = side_up;
+    }
+    if (link_send_text(up, CONFIG_BORESIGHT_SEND_TIMEOUT_MS + 50) != ESP_OK) {
+        /* The server lets go on its own once this session ends or goes
+         * quiet; nothing better to do from here. */
+        ESP_LOGW(TAG, "%s release was not delivered", button->name);
     }
 }
 
@@ -157,11 +170,14 @@ bool buttons_valid(void)
 {
     bool valid = true;
     for (size_t i = 0; i < BUTTON_COUNT; i++) {
+        if (!is_wired(&s_buttons[i])) {
+            continue;
+        }
         if (!bp_button_gpio_allowed(s_buttons[i].gpio)) {
             ESP_LOGE(TAG,
                      "%s button on GPIO%d: on the AI-Thinker ESP32-CAM that pin "
                      "belongs to the camera, PSRAM, serial console, flash LED or "
-                     "a boot strap. Use GPIO13 or GPIO14.",
+                     "a boot strap. Use GPIO13, GPIO14 or GPIO15.",
                      s_buttons[i].name, s_buttons[i].gpio);
             valid = false;
         }
@@ -181,6 +197,9 @@ esp_err_t buttons_start(void)
     /* Pins first, with interrupts off, so the task reads settled levels;
      * the task before the interrupts, so an early edge has a task to wake. */
     for (size_t i = 0; i < BUTTON_COUNT; i++) {
+        if (!is_wired(&s_buttons[i])) {
+            continue;
+        }
         const gpio_config_t io = {
             .pin_bit_mask = 1ULL << s_buttons[i].gpio,
             .mode = GPIO_MODE_INPUT,
@@ -202,6 +221,9 @@ esp_err_t buttons_start(void)
         return err;
     }
     for (size_t i = 0; i < BUTTON_COUNT; i++) {
+        if (!is_wired(&s_buttons[i])) {
+            continue;
+        }
         int gpio = s_buttons[i].gpio;
         ESP_RETURN_ON_ERROR(gpio_isr_handler_add(gpio, on_edge, NULL), TAG,
                             "interrupt on GPIO%d", gpio);

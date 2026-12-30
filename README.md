@@ -57,8 +57,9 @@ pick your Wi-Fi (2.4 GHz only), type its password and the token from step
 
 **5. Aim and shoot.** Point the camera at the screen: the red LED turns
 solid and the cursor follows. The trigger, or a wire from IO13 to GND, is
-the mouse button. Run games in a borderless window, as exclusive
-fullscreen hides the tags.
+the left mouse button; [side buttons](#the-guns-side-buttons) are a right
+click or a key, as you set them on the PC. Run games in a borderless
+window, as exclusive fullscreen hides the tags.
 
 **If it does not work**, look at the red LED:
 
@@ -760,6 +761,10 @@ backoff_frames = 10     # full searches after a half-size miss
 seconds = 10            # --record-seconds; 0 disables
 max_mb = 64             # --record-max-mb
 
+[buttons]               # the gun's side buttons; see "The gun's side buttons"
+a = "right-click"       # --button-a
+b = "none"              # --button-b
+
 [view]
 display = "HDMI-A-1"    # --display; see "Choosing the display"
 
@@ -771,6 +776,40 @@ naming it. The phone saves only `[tuning]` and `[view]`; the other
 tables are yours and are kept as written (comments are not). Lens and
 zeroing results are measurements rather than settings and live beside
 it in `lenses.json` and `zeroing.json`.
+
+### The gun's side buttons
+
+A gun with [side buttons](#wiring) only says which one went down. What it
+does is set here, on the PC, so changing it never touches the gun:
+
+```toml
+[buttons]
+a = "right-click"
+b = "r"
+```
+
+Each takes one of:
+
+- `right-click`: the right mouse button, where the gun aims;
+- a key: `a` to `z`, `0` to `9`, `f1` to `f12`, `space`, `enter`,
+  `escape`, `tab`, `backspace`, `insert`, `delete`, `home`, `end`,
+  `page-up`, `page-down`, `up`, `down`, `left`, `right`, `left-shift`,
+  `right-shift`, `left-ctrl`, `right-ctrl`, `left-alt` or `right-alt`;
+- `none`.
+
+Unset, A is `right-click` and B is `none`. Restart the server after a
+change. The mouse button or key stays down for as long as the gun's button
+is held, and is let go if the gun disconnects or goes silent for 2 seconds.
+
+- **To reload by pointing off the screen, use a key.** On Linux a right
+  click, like the trigger, does nothing while no markers are in view. A key
+  works wherever the gun points.
+- **A key goes to the window with the keyboard focus**, as from a real
+  keyboard.
+- **Names are positions on a US keyboard.** With another layout the same
+  position may type another character. Games mostly read the position.
+- **On Wayland, some GTK programs take the right click for a middle
+  click**: the cursor is a virtual pen, and they swap a pen's two buttons.
 
 ### Choosing the display
 
@@ -1086,6 +1125,14 @@ second connection or any change to frame handling, and names the frame
 it was aimed with by that frame's header timestamp (`frame_ms`), which
 is why the timestamp has to be one the server has seen verbatim.
 
+A gun's side buttons send the same, by name, `a` or `b`:
+
+    {"type": "button", "button": "a", "state": "down", "frame_ms": 5123.4}
+    {"type": "button", "button": "a", "state": "up"}
+
+The message never says what the button does: that is
+[the server's setting](#the-guns-side-buttons).
+
 JPEG rather than a video codec: `MediaRecorder` produces chunks whose
 boundaries do not align to frames, so the server would have to demux a
 running stream to recover the per-frame images the pipeline needs. JPEG
@@ -1121,6 +1168,11 @@ Every drop is counted and reported rather than hidden.
 The phone displays, per frame: round-trip time, markers detected,
 normalized aim point (flagged when extrapolated), frames sent /
 processed / dropped / failed, and server-side decode and solve times.
+
+Every report, and `GET /sessions`, also counts the presses of the trigger
+(`triggers`) and of each side button (`buttons`, as `{"a": 2, "b": 0}`). A
+side button is counted whatever it is set to, `none` included, so the count
+shows whether it is wired right.
 
 **No latency figure has been measured yet.** This change builds the
 instrument; reading it needs a real phone on a real network. Locally,
@@ -1180,7 +1232,8 @@ exposure — work but are not tuned.
 | Connection | Pin | Notes |
 | --- | --- | --- |
 | Trigger microswitch | GPIO13 ↔ GND | Internal pull-up, so two wires and no resistor |
-| Spare button | GPIO14 ↔ GND | The only other free pin; no action is defined for it yet |
+| Side button A | GPIO14 ↔ GND | Optional, wired the same way. [Set on the server](#the-guns-side-buttons); unset, a right click |
+| Side button B | GPIO15 ↔ GND | Optional, likewise; unset, it does nothing |
 | Status LED | GPIO33 | The on-board red LED |
 | Power | 5V and GND | At least 1 A; a 470–1000 µF capacitor across 5V/GND at the board stops brown-outs |
 
@@ -1192,10 +1245,16 @@ button wired yet, a jumper wire between the same two pins does the same
 job, for instance held there through a reset to open [setup
 mode](#setup-mode).
 
+Side buttons need firmware 0.2.0 or later: the server logs a gun's version
+when it connects. With nothing wired to their pins they are never pressed.
+To use the pins for something else, set the button's GPIO to −1 in
+`menuconfig`.
+
 Everything else is taken, and the firmware refuses at boot to put a
-button anywhere but GPIO13 or GPIO14. GPIO0, 2, 12 and 15 are boot
+button anywhere but GPIO13, GPIO14 or GPIO15. GPIO0, 2, 12 and 15 are boot
 straps — **GPIO12 pulled high at boot selects 1.8 V flash and the board
-will not start** — GPIO1/3 are the serial console, GPIO16 is PSRAM,
+will not start**, while GPIO15 held low only silences the chip's own boot
+messages — GPIO1/3 are the serial console, GPIO16 is PSRAM,
 GPIO4 is the white flash LED, and the camera has the rest.
 
 Inside a shell the PCB antenna loses range. The board has a u.FL

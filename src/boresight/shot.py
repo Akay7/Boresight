@@ -91,10 +91,13 @@ class TriggerAction:
 
     `frame_ms` names the frame a press was aimed with; None fires where
     the cursor is, as a trigger always did before frames could be named.
+    `button` names the side button this is a right click of, which waits
+    its turn among the shots; None is the trigger itself.
     """
 
     state: TriggerState
     frame_ms: float | None = None
+    button: str | None = None
 
 
 class TriggerQueue:

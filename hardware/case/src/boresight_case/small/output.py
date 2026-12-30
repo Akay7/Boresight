@@ -33,11 +33,12 @@ from boresight_case.vendor import ESP32_HEADER, VENDOR
 # The README gives the same notes and colours; test_docs compares them.
 NOTES = (
     (
-        "The two spare buttons do nothing until a firmware change gives them actions, "
-        "and today's firmware refuses IO15 as a button pin. A glued gun can still "
-        "take that firmware: its setup page installs updates over Wi-Fi. Either "
-        "button pressed at power-on is harmless: IO15 held low only silences the "
-        "chip's own boot messages."
+        "The two side buttons are set on the PC, in the server's settings file (\"The "
+        "gun's side buttons\" in the project's main README): unset, A is a right click "
+        "and B does nothing. They need firmware 0.2.0 or later, which a glued gun can "
+        "still get: its setup page installs updates over Wi-Fi. Either button pressed "
+        "at power-on is harmless: IO15 held low only silences the chip's own boot "
+        "messages."
     ),
     (
         "To change the Wi-Fi or the token, open setup as in step 8. If the power dips "

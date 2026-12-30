@@ -101,8 +101,9 @@ swaps in three things and nothing else:
   ESP32-CAM sees it (`tests/fixtures/esp32cam_video/`), served in order,
   repeating, through the real capture, pacing and send path;
 - Wi-Fi: QEMU's emulated Ethernet;
-- the trigger pin: console commands. Type `press`, `release` or `click` in
-  the emulator's console; they feed the real debouncer and send path.
+- the button pins: console commands. Type `press`, `release` or `click` in
+  the emulator's console for the trigger, or `press a`, `release b` and so
+  on for a side button; they feed the real debouncer and send path.
 
 Type `setup` to restart into setup mode, which a board enters with the
 trigger held at power-on (the console only starts after that). With no
@@ -121,7 +122,7 @@ that is the loopback of the machine running QEMU, so a server bound to
     uv run python -m boresight.server --port 7391 --token emulator-token
 
 The boot log says it is an emulator build, and so does the version it sends
-in `hello` (`0.1.0+emulator`), so the server can never mistake it for a
+in `hello` (`0.2.0+emulator`), so the server can never mistake it for a
 board. Quit QEMU with Ctrl-A X.
 
 `BORESIGHT_EMULATOR_BUILD=build tools/run-emulator.sh` boots the *device*
@@ -153,7 +154,8 @@ device restarts into `ota_1`, resets, and comes back on `ota_0` with
 (the second line from the repository root). It boots the emulator image
 against the real server with a recording cursor backend, so nothing moves
 your mouse, and checks: identification and streaming, with every solved
-position one the same frames replay to; trigger press and release; a
+position one the same frames replay to; trigger and side button press and
+release; a
 server restart, with a press made while it was down never replayed; a
 refused token reported and not retried within the 30 s back-off; and setup
 mode, where an invalid submission stores nothing and names the field, the

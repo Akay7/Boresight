@@ -141,16 +141,17 @@ STEPS = (
         "With the cable unplugged, put a multimeter's black probe on the GND beside "
         "5V. IO13, IO14 and IO15 must each connect to it only while their button is "
         "pressed. 5V, 3V3, VCC and IO0 must never connect to it; the capacitor may "
-        "make 5V beep for a moment. IO12 must not connect to IO13. Nothing else "
-        "tests the two side buttons."
+        "make 5V beep for a moment. IO12 must not connect to IO13."
     ),
     (
-        "Close the halves dry on their pegs and plug the cable into a 5 V charger "
-        "that gives at least 1 A, not into a computer. Let it run for 10 minutes: "
-        "the server's log must name the gun and not lose it, and the trigger must "
-        "fire. Then unplug it, hold the trigger, plug it in and keep holding until "
-        "the Boresight-XXXX network appears, about 10 seconds. That is the only way "
-        "back into a sealed gun."
+        "Close the halves dry on their pegs and plug the cable into a 5 V charger that "
+        "gives at least 1 A, not into a computer. Let it run for 10 minutes: the "
+        "server's log must name the gun and not lose it, and the trigger must fire. "
+        "Press each side button three times and open "
+        "`http://localhost:7331/sessions?token=` with your token added, on the PC: "
+        "under `buttons`, `a` and `b` must both say 3. Then unplug the gun, hold the "
+        "trigger, plug it in and keep holding until the Boresight-XXXX network "
+        "appears, about 10 seconds. That is the only way back into a sealed gun."
     ),
     (
         "Glue the gun only when steps 7 and 8 have passed: it does not open again. "

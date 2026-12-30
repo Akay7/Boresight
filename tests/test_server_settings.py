@@ -108,6 +108,55 @@ def test_saving_keeps_the_files_own_server_table(tmp_path: Path) -> None:
     assert data["view"]["debug"] is True
 
 
+# --- The gun's buttons ---------------------------------------------------
+
+
+def _buttons(path: Path, **cli: str) -> tuple[str, str]:
+    given = {f"buttons.{name}": value for name, value in cli.items()}
+    buttons = resolve_settings(path, env={}, cli=given).startup.buttons
+    return buttons.a, buttons.b
+
+
+def test_unset_buttons_are_a_right_click_and_nothing(tmp_path: Path) -> None:
+    assert _buttons(tmp_path / "none.toml") == ("right-click", "none")
+
+
+def test_buttons_come_from_the_file_in_any_letter_case(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", '[buttons]\na = "space"\nb = "F1"\n')
+    assert _buttons(path) == ("space", "f1")
+
+
+def test_a_button_flag_overrides_the_file_for_one_run(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", '[buttons]\na = "space"\n')
+    live = resolve_settings(path, env={}, cli={"buttons.a": "r"})
+    assert live.startup.buttons.a == "r"
+    # Saving from the phone writes back the file's own value.
+    live.save(ViewPreferences(debug=True))
+    assert tomllib.loads(path.read_text())["buttons"] == {"a": "space"}
+
+
+def test_a_misspelled_key_is_refused_with_the_choices(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", '[buttons]\nb = "spcae"\n')
+    with pytest.raises(SettingsError) as raised:
+        resolve_settings(path, env={})
+    for part in (str(path), "buttons.b", "spcae", "right-click", "none", "space"):
+        assert part in str(raised.value)
+
+
+def test_a_misspelled_key_in_a_flag_names_the_flag(tmp_path: Path) -> None:
+    with pytest.raises(SettingsError, match="--button-a spcae"):
+        _buttons(tmp_path / "none.toml", a="spcae")
+
+
+def test_the_readmes_settings_files_load(tmp_path: Path) -> None:
+    readme = Path(__file__).parent.parent / "README.md"
+    section = readme.read_text(encoding="utf-8").split("### The settings file")[1]
+    examples = [part.split("```")[0] for part in section.split("```toml\n")[1:3]]
+    for example in examples:
+        assert "[buttons]" in example
+        resolve_settings(_write(tmp_path / "config.toml", example), env={})
+
+
 # --- Wiring in server.main ------------------------------------------------
 
 
@@ -140,6 +189,12 @@ def test_main_listens_where_the_file_says(started) -> None:
 def test_a_flag_beats_the_file_in_main(started) -> None:
     captured = started("[server]\nport = 9100\n", "--port", "9200")
     assert captured["run"]["port"] == 9200
+
+
+def test_main_takes_the_buttons_from_flags_and_file(started) -> None:
+    captured = started('[buttons]\nb = "tab"\n', "--button-a", "f5")
+    buttons = captured["app"]["settings"].startup.buttons
+    assert (buttons.a, buttons.b) == ("f5", "tab")
 
 
 def test_main_takes_detection_and_recording_from_the_file(started) -> None:
