@@ -57,10 +57,10 @@ NOTES = (
         "Instead of buying keycaps you can print them: `small-trigger-mx.stl` once, "
         "a curved trigger, and `small-side-button-mx.stl` twice. They push onto the "
         "stem of an MX switch. The trigger's tip points down and forward, and the "
-        "side button's long side lies along the gun. Try each on a loose switch "
-        "first: it must go on by hand, stay on, and come back up when pressed. Scrape "
-        "a tight slot with a knife tip; a drop of glue holds a loose cap, but keep it "
-        "out of the switch."
+        "side button's long side lies along the gun. Print the stem coupon first and "
+        "set the two stem clearances from it: `clearance` does not change these "
+        "caps. Try each on a loose switch: it must go on by hand, stay on, and come "
+        "back up when pressed."
     ),
     (
         "Once glued, the gun is sealed: a fault, or a damaged cable, means a new pair "
@@ -114,7 +114,9 @@ def markdown(gun: SmallGun) -> str:
         "side as spare buttons, and a USB cable for power out of the grip. "
         "Two halves, glued. "
         f"Printed for a {' x '.join(f'{v:g}' for v in p.volume)} mm bed, "
-        f"clearance {p.clearance:g} mm.",
+        f"clearance {p.clearance:g} mm; the printed caps' stem clearance "
+        f"{p.button_stem_clearance:g} mm (side buttons) and "
+        f"{p.trigger_stem_clearance:g} mm (trigger).",
         "",
         "## Print",
         "",
@@ -235,7 +237,7 @@ def build_small(printer: Printer, out: Path) -> Path:
     parts.mkdir(exist_ok=True)
     for name, part in gun.printed.items():
         write_mesh(part.oriented(), parts / name)
-    for name, shape in caps.shapes().items():
+    for name, shape in caps.shapes(gun.printer).items():
         write_mesh(caps.oriented(name, shape), parts / name)
     (out / "bom.md").write_text(markdown(gun))
     (out / "bom.csv").write_text(csv_text(gun))

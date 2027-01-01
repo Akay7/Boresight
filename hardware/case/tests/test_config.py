@@ -124,6 +124,8 @@ def test_camera_is_only_chosen_for_the_pi():
         ({"bulid": {}}, "unknown section 'bulid'"),
         ({"printer": {"clearance": 2}}, "clearance must be 0 to 1 mm"),
         ({"printer": {"fastener": "glue"}}, "fastener must be one of"),
+        ({"printer": {"button_stem_clearance": 0.5}}, "button_stem_clearance must be"),
+        ({"printer": {"trigger_stem_clearance": -0.1}}, "trigger_stem_clearance must"),
         ({"printer": {"volume": [180, 0, 180]}}, "volume"),
     ],
 )

@@ -290,12 +290,48 @@ def test_the_printed_caps_go_on_the_stem_and_clear_the_housing():
     for name, shape in caps.shapes().items():
         cap = to_manifold(shape)
         assert intersection_volume(cap, cross) == 0.0, name
-        # Snug: the thicker arm has 0.1 mm to spare, which a print closes.
+        # Snug: the thicker arm has 0.12 mm to spare, which a print closes.
         turned = cross.scale([1, 1.12, 1.0])
         assert intersection_volume(cap, turned) > 0.0, name
         pressed = cap.translate([-MX_TRAVEL, 0, 0])
         assert intersection_volume(pressed, housing) == 0.0, name
         assert pressed.min_gap(housing, 5.0) >= 0.09, name
+
+
+def test_the_printed_caps_go_into_a_box_switch_with_room_for_the_print():
+    """The boss was 5.3 x 6.6 mm. A box switch has a wall round its cross and
+    takes 6 x 6; the plain one's hole is 5.5 x 7.2. A print grows by 0.1 mm."""
+    from boresight_case.small import caps
+
+    x0 = caps.BOSS_X
+    around = to_manifold(box(x0 - 1, caps.BODY_X - 0.1, -9, 9, -9, 9))
+    for hole in ((6.0, 6.0), (5.5, 7.2)):
+        up, across = (d / 2 - 0.14 for d in hole)
+        wall = around - to_manifold(box(x0 - 2, 30, -up, up, -across, across))
+        for name, shape in caps.shapes().items():
+            assert intersection_volume(to_manifold(shape), wall) == 0.0, (name, hole)
+
+
+def test_each_caps_slots_follow_its_own_stem_clearance():
+    from dataclasses import replace
+
+    from boresight_case.config import Printer
+    from boresight_case.small import caps
+
+    def volumes(p):
+        return {n: s.volume for n, s in caps.shapes(p).items()}
+
+    base = volumes(Printer())
+    assert volumes(Printer(clearance=0.35)) == pytest.approx(base)
+    for key, name in (
+        ("button_stem_clearance", caps.SIDE_BUTTON),
+        ("trigger_stem_clearance", caps.TRIGGER),
+    ):
+        got = volumes(Printer(**{key: 0.25}))
+        assert [n for n in got if got[n] < base[n] - 1.0] == [name]
+    for c in (0.0, 0.25):  # the tightest and the widest that can be set
+        p = Printer(button_stem_clearance=c, trigger_stem_clearance=c)
+        assert S.printed_caps(replace(gun(), printer=p), meshes()) == []
 
 
 def test_the_side_button_fits_the_first_wells_too():

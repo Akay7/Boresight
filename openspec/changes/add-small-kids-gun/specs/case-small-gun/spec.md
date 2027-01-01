@@ -291,10 +291,20 @@ stem of an MX switch: a trigger with a curved blade, and a side button at most
 switch's housing when pressed, and SHALL have the same room in the gun as a
 keycap. The gun SHALL still take bought keycaps.
 
+Their posts SHALL go into a plain MX switch and a box switch. The gap round
+the stem SHALL be a printer setting for each of the two parts, and the
+`coupon` command SHALL also write a print with the posts of both, each the
+way it prints in the cap, at a range of marked gaps.
+
 #### Scenario: Printed caps in the gun
 - **WHEN** each printed cap is swept through its switch's travel in the
   closed gun
 - **THEN** it keeps the keycaps' room to both halves
+
+#### Scenario: Tuning the caps to a switch
+- **WHEN** a user finds the marked post that grips the switch and sets that
+  part's stem clearance to it
+- **THEN** `build-small` writes the cap with the same post
 
 ### Requirement: One command builds the small gun
 `boresight-case build-small`, given an optional configuration file for the printer settings, SHALL write:

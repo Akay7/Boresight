@@ -115,10 +115,15 @@ x −75.
   well's floor is 0.5 mm below the pressed cap's skirt. A cap 17.4 mm above the plate stands 2.2 mm out, which makes the
   gun 36 mm wide there and 34 mm elsewhere.
 - Printed caps can take the keycaps' place (`small/caps.py`): a trigger blade
-  6.6 mm wide that prints on its side, flush with its boss, and a 16 × 14 mm
+  5.6 mm wide that prints on its side, flush with its boss, and a 16 × 14 mm
   side button that prints on its face. Neither has a skirt round the housing:
   each starts 0.5 mm above the housing's top when pressed. Only the boss,
-  5.3 × 6.6 mm, goes into the switch, whose hole takes 5.5 × 7.2.
+  5.2 × 5.6 mm, goes into the switch: a plain one takes 5.5 × 7.2, a box
+  switch (a wall round its cross) 6 × 6. Its slots have a bevelled mouth and
+  are wider than the stem's arms by a stem clearance of their own, not
+  `clearance`: they grip a moulded part, and need about 0.05 mm a side. There
+  are two settings, as the button's slots print upright and the trigger's
+  lying down. A second coupon has both kinds of post at five clearances.
 - The switch's plate is 1.5 mm of the left half, right at the seam. The
   switch's body and pins lie wholly in a pocket in the right
   half, and the wires come to the pins inside that pocket.
