@@ -6,9 +6,11 @@ A Pi Zero 2 W that aims with its own camera. It has two outputs:
   Nothing runs on the host.
 - **`local`**: it aims at the display it drives itself, for example a TV
   on its HDMI port, while any emulator or game runs on its desktop. See
-  "Next to an emulator" below.
+  [Next to an emulator](#next-to-an-emulator).
 
-See the main README's "The Raspberry Pi gun" for what it is and is not.
+The Pi aims by itself: there is no server, no web page and no network to set
+up, and so no zeroing on the screen either. To compare it with the other guns,
+see [the front page](../../README.md#choose-your-gun).
 
 The gun installs like the rest of Boresight, with `uv sync`. No script here
 installs a system package. The few things the system has to provide are
@@ -124,6 +126,7 @@ after the quick start explain each part in more detail.
        uv run boresight-gun --config ~/boresight-gun.toml
 
    **Check:**
+
    - White squares with black tags appear on the TV.
    - Pointed at the TV, the gun logs `... fps, N% solved` every few
      seconds.
@@ -183,8 +186,8 @@ after the quick start explain each part in more detail.
    - On any computer with Boresight installed, run `uv run boresight` and
      open `http://127.0.0.1:7331/markers` to print the sheet.
    - Stick each tag where the sheet's diagram says.
-   - Measure where each one ended up, as the main README's "Marker
-     system" and "markers.toml" describe, and write the result into
+   - [Describe your layout](../../docs/markers.md#describe-your-layout):
+     measure where each one ended up, and write it into
      `/etc/boresight/markers.toml` on the Pi.
    - Uncomment `layout = "/etc/boresight/markers.toml"` in
      `/etc/boresight-gun.toml`, and run
@@ -194,6 +197,7 @@ after the quick start explain each part in more detail.
    nearer the middle of the board, to the host.
 
    **Check:**
+
    - The host lists a mouse called "Boresight light gun".
    - `journalctl -u boresight-gun -f` shows `... fps, N% solved` while
      you aim at the screen.
@@ -228,7 +232,7 @@ already ships the ones marked *preinstalled*.
 | Picamera2 (`python3-picamera2`) | only `[camera] source = "picamera2"` | *Preinstalled*. The venv must see it: create it with `uv venv --system-site-packages` before `uv sync` |
 | A C compiler and kernel headers | the `local` output | pip builds `evdev`, the uinput binding, from source: it has no Arm wheel. *Preinstalled* on Raspberry Pi OS (`gcc`, `linux-libc-dev`) |
 | A desktop session | the `local` output | The overlay is a desktop window. Raspberry Pi OS **Desktop** (not Lite) has one; any X11 desktop, or a Wayland one with XWayland, works |
-| A udev rule for `/dev/uinput` | the `local` output | So the gun can create its pointer without root: the rule and group under "`/dev/uinput` permission" in the [main README](../../README.md) |
+| A udev rule for `/dev/uinput` | the `local` output | So the gun can create its pointer without root: see [Access to uinput](../../docs/pc-setup.md#access-to-uinput) |
 
 Nothing else is needed from the system. OpenCV, NumPy, the GPIO libraries
 and the overlay's Qt come from pip as ready-built wheels.

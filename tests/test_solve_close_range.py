@@ -112,8 +112,8 @@ def test_close_range_centre_aim_sees_no_markers_and_cannot_be_solved(
     Every marker is on the bezel outside the panel, so aiming at screen
     centre from close in puts all of them outside the frustum. There is
     nothing to solve from -- this is a hardware/layout limit, not
-    something the solver can fix, and README's suggested inner marker
-    ring is the remedy.
+    something the solver can fix, and a second ring of markers, or
+    ones on the screen, is the remedy.
     """
     blind = [f for f in close_range_frames if f["detected_count"] == 0]
     assert blind, "fixture no longer contains a zero-marker frame"

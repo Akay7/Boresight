@@ -22,10 +22,11 @@ the modular gun. If none is given, ask.
 3. Start one reviewer for each of the checklist's four parts that applies,
    all at once. Leave part 4 out if neither the checks nor the plans have
    changed since the last review. Give each reviewer:
-   - its part of the checklist, and the paths of the README, the built
-     `bom.md` and the code it needs;
+   - its part of the checklist, and the paths of the README, the gun's guide
+     (`small-gun.md` or `modular-gun.md`), the built `bom.md` and the code it
+     needs;
    - the known faults, so that it does not report them again;
-   - for part 1, only the README and `bom.md`, not the code;
+   - for part 1, only the README, the gun's guide and `bom.md`, not the code;
    - the rule that it changes no file in the project, and writes its own
      scripts in the temporary directory;
    - the reporting format at the end of the checklist.

@@ -2,7 +2,7 @@
 
 Evidence for: how the solver behaves when the player stands close, aims
 off-axis, or otherwise loses part of the layout -- the normal condition
-in real play, and the one README's edge-midpoint markers exist for.
+in real play, and the one the markers at the edges' middles exist for.
 
 This deck asserts different things from Deck A, deliberately. Where the
 geometry supports an accurate answer it asserts accuracy; where it does
@@ -194,7 +194,7 @@ def test_single_marker_accuracy_is_still_poor(fixture_data: dict):
     assert worst > SPARSE_ERROR_IS_STILL_BAD_MM, (
         f"single-marker error peaked at {worst:.1f}mm, better than the "
         "documented behaviour -- did sparse solving improve? Revisit this "
-        "test and README's accuracy caveats."
+        "test and docs/how-it-works.md, 'Accuracy'."
     )
 
 

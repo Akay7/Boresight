@@ -245,7 +245,7 @@ def test_esp_web_tools_is_fetched_only_when_missing(tmp_path: Path) -> None:
 
 def test_esp_web_tools_is_not_committed() -> None:
     """Fetched at its pinned hash by the site build instead (see
-    tools/vendor-esp-web-tools.sh)."""
+    website/vendor-esp-web-tools.sh)."""
     tracked = subprocess.run(
         ["git", "ls-files", "website/vendor"],
         cwd=REPO,

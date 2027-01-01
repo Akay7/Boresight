@@ -16,8 +16,8 @@ because each frame's homography is fitted independently.
 tests/fixtures/synthetic_video/ is a Blender render of a TV -- lit 16:9
 panel, markers printed on cardstock stuck to the bezel around it, dim
 room behind -- with the camera sweeping across the panel. It is the
-closest available stand-in for real footage: markers are not printed and
-no camera or video transport exists yet (README Milestones).
+closest available stand-in for real footage: there is
+none of printed markers (docs/status.md).
 
 What makes it worth the Blender dependency is the ground truth. Each
 frame's aim point is computed from the rendering camera's own pose --
@@ -85,8 +85,8 @@ FIXTURES = [
 
 # detect+solve runs ~2ms/frame here. 150ms/frame is a loose regression
 # guard against something pathological (an accidental O(n^2), a
-# per-call model reload), NOT a real-time latency claim -- README is
-# explicit that actual latency has to be measured against real hardware
+# per-call model reload), NOT a real-time latency claim: actual
+# latency has to be measured against real hardware
 # and a real network hop, neither of which this fixture has.
 MAX_MS_PER_FRAME = 150.0
 
@@ -140,7 +140,7 @@ def solved_track(video: VideoFixture, manifest: dict) -> dict:
     inside_hull = []
     started = time.perf_counter()
     for image in frames:
-        # README's pipeline starts by going to greyscale; the fixture
+        # The pipeline starts by going to greyscale; the fixture
         # frames are colour because that is what a camera hands over.
         grey = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         detected = detect_markers(grey)

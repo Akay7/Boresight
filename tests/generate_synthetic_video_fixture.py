@@ -25,20 +25,20 @@ a per-frame ground-truth aim point derived from the camera's own pose
 (see blender_video_scene.py), independent of the homography math
 solve.py uses to reconstruct it.
 
-The scene follows README's markers.toml convention: a 16:9 panel with
+The scene follows the convention of markers.toml: a 16:9 panel with
 screen-mm origin at the top-left of the ACTIVE display area, and the
 markers printed on white cardstock stuck to the bezel outside it, hence
 their negative coordinates.
 
 Lighting is real: the panel is the only emitter, and the bezel,
 cardstock and room wall are Principled BSDF surfaces lit by area lamps,
-rendered in Cycles. So README's dominant failure mode -- a bright screen
+rendered in Cycles. So the main problem in practice -- a bright screen
 beside dim paper in a dim room -- arrives as an optical consequence,
 with real falloff across the layout, real spill from the screen onto the
 cardstock, and real blown highlights, instead of brightness constants
 and a gradient painted on in 2D afterwards. A roughness map separates
-matte cardstock from the semi-gloss bezel, which is what README's
-"Matte substrate only. Never glossy" warning is about.
+matte cardstock from the semi-gloss bezel, which is why
+printed tags must be on matte paper.
 
 Two render profiles share the scene, the marker layout, the lighting and
 the camera path, and differ only in what the camera is:
@@ -88,7 +88,7 @@ BLENDER_BINARY = os.environ.get("BORESIGHT_BLENDER", "blender-5.2")
 
 FRAME_COUNT = 20
 
-# A 16:9 panel, matching README's markers.toml worked example.
+# A 16:9 panel, matching the shipped markers.toml.
 SCREEN_SIZE_MM = (1220.0, 686.0)
 BEZEL_MM = 160.0
 TV_SIZE_MM = (
@@ -108,7 +108,7 @@ CARDSTOCK_MM = 120.0
 # Top-left of each 80mm marker, in screen mm, origin at the panel's
 # top-left corner per markers.toml. All are negative or past the panel
 # extent because they sit on the bezel, outside the active area.
-# 4 corners plus 4 edge midpoints, README's minimum layout: the
+# 4 corners plus 4 edge midpoints, the reference layout: the
 # midpoints matter because a narrow-FOV camera close in loses the
 # corners first.
 _BEZEL_NEAR = -(BEZEL_MM + MARKER_SIZE_MM) / 2.0  # centred in the bezel band
@@ -131,14 +131,14 @@ MARKER_LAYOUT_MM = {
 }
 
 # The panel is the only emitter; everything else is a lit surface. This
-# is README's dominant failure mode -- a bright screen beside dim paper
+# is the main problem in practice -- a bright screen beside dim paper
 # in a dim room -- produced optically, so the blown highlights, the
 # falloff across the bezel and the screen's spill onto the cardstock all
 # follow from the scene instead of being painted on afterwards.
 SCREEN_EMISSION_STRENGTH = 5.0
 
-# Matte cardstock against a semi-gloss bezel: README's "Matte substrate
-# only. Never glossy" distinction, as an actual surface property.
+# Matte cardstock against a semi-gloss bezel: the difference that makes
+# printed tags need matte paper, as an actual surface property.
 ROUGHNESS = {"bezel": 0.35, "cardstock": 0.88}
 
 # Dim, warm room lighting from one side plus a cooler fill, so
@@ -182,7 +182,7 @@ DEGRADATION = {
 }
 
 # Frames are stored as JPEG, not PNG: it is what the phone client will
-# actually stream (README's "Software stack"), it adds a real
+# actually stream (docs/protocol.md, "Frames"), it adds a real
 # compression artifact to decode against, and it keeps a 20-frame
 # checked-in fixture to a few MB instead of ~12MB of noisy PNG.
 JPEG_QUALITY = 88
@@ -313,8 +313,8 @@ def _render_tv_face() -> np.ndarray:
 def _render_tv_face_roughness() -> np.ndarray:
     """Per-pixel roughness for the TV face, aligned with its base colour.
 
-    Matte cardstock patches on a semi-gloss bezel -- the distinction
-    README's "Matte substrate only. Never glossy" warning turns on, as a
+    Matte cardstock patches on a semi-gloss bezel -- the
+    difference that makes printed tags need matte paper, as a
     surface property the renderer acts on rather than a note.
     """
     width = int(round(TV_SIZE_MM[0]))

@@ -503,11 +503,11 @@ def test_the_actions_are_logged_at_startup(caplog) -> None:
     assert "A is right-click, B is space" in caplog.text
 
 
-def test_the_readmes_messages_press_and_release(pc) -> None:
-    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+def test_the_documented_messages_press_and_release(pc) -> None:
+    protocol = Path(__file__).parent.parent / "docs" / "protocol.md"
     messages = [
         line.strip()
-        for line in readme.splitlines()
+        for line in protocol.read_text(encoding="utf-8").splitlines()
         if line.startswith('    {"type": "button"')
     ]
     computer, connect = pc()

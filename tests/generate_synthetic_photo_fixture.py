@@ -50,8 +50,8 @@ GROUND_TRUTH_HOMOGRAPHY = np.array(
     dtype=np.float64,
 )
 
-# Uneven exposure, blur, and sensor noise: the failure modes README's
-# "Known failure modes" section names as dominant in practice.
+# Uneven exposure, blur, and sensor noise: see docs/how-it-works.md,
+# "What goes wrong in practice".
 DEGRADATION = {
     "seed": 0,
     "blur_kernel": 5,

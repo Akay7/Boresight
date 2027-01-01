@@ -2,7 +2,7 @@
 
 Removes three costs at once: nothing to print at verified size, nothing
 to measure into a layout by hand, and no paper beside a bright panel --
-which README names as the dominant failure mode, since auto-exposure
+which is the main problem with printed tags, since auto-exposure
 chases the screen and the tags underexpose to mud. On-screen tags are
 emissive, so that failure mode does not apply to them.
 

@@ -9,8 +9,8 @@ stops them diverging.
 The failure this prevents is a nasty one: edit one and not the other and
 the symptom is a mysterious accuracy regression in the e2e decks, not an
 obvious config mismatch. It also records that the shipped file is not
-arbitrary -- it is the layout every accuracy figure in README was
-measured against.
+arbitrary -- it is the layout every figure in
+docs/how-it-works.md, "Accuracy", was measured against.
 """
 
 from __future__ import annotations
@@ -60,8 +60,8 @@ def test_shipped_layout_matches_fixture_manifest(layout, fixture_dir: Path) -> N
 
 def test_the_reference_layout_is_the_one_the_readme_describes(layout) -> None:
     """Eight markers: four corners plus four edge midpoints, all on the
-    bezel outside the active panel. If this changes, README's
-    "Marker visibility and accuracy" numbers no longer describe it."""
+    bezel outside the active panel. If this changes, the
+    numbers in docs/how-it-works.md, "Accuracy", no longer describe it."""
     screen_width_mm, screen_height_mm = layout.screen_size_mm
 
     assert len(layout.markers) == 8

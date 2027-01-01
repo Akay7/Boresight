@@ -29,6 +29,6 @@ firmware/*/main/server_cert.pem
 # checkout of its own branch; none of it belongs in this one.
 .claude/worktrees/
 .site/
-# ESP Web Tools, fetched at the pinned version by tools/vendor-esp-web-tools.sh
+# ESP Web Tools, fetched at the pinned version by website/vendor-esp-web-tools.sh
 # when the site is built (website/hooks.py): not committed.
 website/vendor/

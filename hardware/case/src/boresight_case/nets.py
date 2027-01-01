@@ -216,7 +216,7 @@ def modular(cfg: Config) -> Netlist:
         loads.append(
             Load("ESP32-CAM", "ESP32-CAM 5V", ESP32_LOAD[0], ESP32_5V, ESP32_LOAD[1])
         )
-        # The README puts it on the debug board, "across 5V and GND"; the
+        # modular-gun.md puts it on the debug board, "across 5V and GND"; the
         # debug lead is all that reaches that board.
         loads.append(
             Load(

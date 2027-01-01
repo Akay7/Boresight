@@ -141,7 +141,7 @@ Fix the trigger to the gun first: see [below](#the-trigger). Then:
 To play, add `--play`. It skips the check, the window goes away after the
 calibration, and the gun moves the real cursor. Ctrl+C in the terminal stops
 it. Moving the cursor needs access to `/dev/uinput`, as the server does: see
-"/dev/uinput permission" in the [main README](../../README.md).
+[Access to uinput](../../docs/pc-setup.md#access-to-uinput).
 
 When fewer than three balls are seen there is no aim, and a held button is
 let go. Pull the trigger again once they are back.

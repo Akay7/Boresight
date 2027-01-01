@@ -1,4 +1,4 @@
-"""The small gun's build plan: the steps its parts list and the README
+"""The small gun's build plan: the steps its parts list and its guide
 give, and what each does to the model."""
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ FROM_SEAM = (
     (-0.5, -1.0, 0.0),
 )
 
-# What the builder reads: the parts list and the README print these words, and
+# What the builder reads: the parts list and small-gun.md print these words, and
 # `plan` gives each what it does.
 STEPS = (
     (
@@ -86,8 +86,8 @@ STEPS = (
         "print over air."
     ),
     (
-        'Flash the ESP32-CAM before anything is soldered to it: "Configure and '
-        "flash\" in the project's main README has the wiring. The USB-serial adapter "
+        "Flash the ESP32-CAM before anything is soldered to it: the project's "
+        'docs/esp32-cam.md, "Flashing wiring", has the wiring. The USB-serial adapter '
         "needs 3.3 V signals, and 5 V for the board's 5V pin: on an adapter's 3.3 V "
         "the board browns out. Then take the jumper off IO0 and press RST: a new "
         "board opens its setup network, Boresight-XXXX, by itself. Start the server "

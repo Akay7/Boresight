@@ -1,4 +1,4 @@
-"""The case README agrees with the code it describes."""
+"""The case README and the two guns' guides agree with the code they describe."""
 
 import itertools
 import re
@@ -19,17 +19,23 @@ from boresight_case.parts.trigger import trigger_module
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
-README = (ROOT / "README.md").read_text()
+DOCS = {
+    name: (ROOT / name).read_text()
+    for name in ("README.md", "small-gun.md", "modular-gun.md")
+}
 
 
 def section(title: str) -> str:
-    start = README.index(f"\n## {title}\n")
-    rest = README[start + 4 :]
-    nxt = rest.find("\n## ")
-    return rest if nxt < 0 else rest[:nxt]
+    """The one section with this title, or the whole guide if it is its name."""
+    found = [text for text in DOCS.values() if text.startswith(f"# {title}\n")]
+    for text in DOCS.values():
+        parts = re.split(r"^(?=## )", text, flags=re.M)
+        found += [part for part in parts if part.startswith(f"## {title}\n")]
+    assert len(found) == 1, (title, len(found))
+    return found[0]
 
 
-def test_every_module_part_named_in_the_readme_exists():
+def test_every_module_part_named_in_the_guide_exists():
     names = {n for cfg in shipped_configurations() for n in catalog.part_names(cfg)}
     names |= {catalog.COLLAR}
     table = section("Modules").split("### Steel only")[0]
@@ -83,7 +89,7 @@ def test_skin_guide_names_every_zone_and_bolt():
         assert f"`{b['name']}`" in guide, b["name"]
 
 
-def test_every_lead_in_the_wiring_table_is_in_the_readme():
+def test_every_lead_in_the_wiring_table_is_in_the_guide():
     from boresight_case import wiring
 
     text = section("The hub and its leads")
@@ -127,7 +133,8 @@ def test_documented_commands_parse():
 
     commands = [
         line.strip()
-        for line in README.splitlines()
+        for text in DOCS.values()
+        for line in text.splitlines()
         if line.strip().startswith("uv run boresight-case ")
     ]
     assert len(commands) >= 5
@@ -136,17 +143,21 @@ def test_documented_commands_parse():
         _parser().parse_args(args)
 
 
-def test_repository_readmes_point_to_the_case():
+def test_the_other_documents_point_to_the_case():
     readme = (REPO / "README.md").read_text()
-    assert "](hardware/case/README.md)" in readme
-    assert "(#the-printed-case)" in readme and "\n## The printed case\n" in readme
+    for name in DOCS:
+        assert f"](hardware/case/{name})" in readme or name == "modular-gun.md"
+    assert "**must not be built yet**" in readme
+    esp32 = (REPO / "docs/esp32-cam.md").read_text()
+    assert "](../hardware/case/small-gun.md)" in esp32
     pi = (REPO / "deploy/pi/README.md").read_text()
     assert "](../../hardware/case/README.md)" in pi
-    assert (REPO / "deploy/pi/../../hardware/case/README.md").resolve().exists()
-    # The pins they quote are the case README's.
+    # The pins they quote are the modular gun's.
     case = section("The board kits")
-    for pin in ("GPIO13", "GPIO17 (pin 11)", "GPIO27 (pin 13)"):
-        assert pin in readme and pin in case, pin
+    assert "| Trigger | GPIO13 and GND |" in esp32 and "GPIO13" in case
+    for gpio, pin in (("17", "11"), ("27", "13")):
+        assert f"**GPIO {gpio}**" in pi and f"pin {pin}" in pi
+        assert f"GPIO{gpio} (pin {pin})" in case
 
 
 # The scenarios of the specification that only a printed, assembled gun can
@@ -231,14 +242,19 @@ def test_every_hand_checked_scenario_is_on_the_checklist():
     texts = "\n".join(
         p.read_text() for p in specs.rglob("spec.md") if "case-" in str(p.parent.name)
     )
-    checklist = " ".join(section("What only a printed gun can confirm").split())
+    checklist = " ".join(
+        (
+            section("What only a printed gun can confirm")
+            + section("What only a printed small gun can confirm")
+        ).split()
+    )
     for name in HAND_CHECKED:
         assert f"#### Scenario: {name}" in texts, name
         assert f"*{name}*" in checklist, name
 
 
-def test_the_small_gun_section_matches_its_build(tmp_path):
-    """Every file the section names is one `build-small` writes, and its
+def test_the_small_guns_guide_matches_its_build(tmp_path):
+    """Every file the guide names is one `build-small` writes, and its
     pins are the ones the gun is wired to."""
     from boresight_case.config import Printer
     from boresight_case.small import layout as SL
@@ -262,11 +278,13 @@ def test_the_small_gun_section_matches_its_build(tmp_path):
 
 
 def test_the_small_guns_steps_are_the_parts_lists():
-    """The README and bom.md give the same steps, notes and filament."""
+    """The guide and bom.md give the same steps, notes and filament."""
     from boresight_case.buildability.plans.small import STEPS
     from boresight_case.small.output import COLOURS, NOTES
 
-    text = " ".join(section("The small gun").split())
+    # The parts list is plain text, so a link counts as its words.
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", section("The small gun"))
+    text = " ".join(text.split())
     for n, step in enumerate(STEPS, 1):
         assert f"{n}. {step}" in text, step
     for words in (*NOTES, COLOURS):
@@ -285,7 +303,7 @@ def test_the_small_guns_setup_hold_is_the_firmwares():
 
 
 def test_the_modular_guns_steps_are_the_plans():
-    """The README gives the standard gun's steps, and the two that differ
+    """The guide gives the standard gun's steps, and the two that differ
     with the push button."""
     from boresight_case.assembly import build
     from boresight_case.buildability.plans.modular import steps
@@ -319,12 +337,23 @@ def test_the_readme_warns_while_faults_are_listed():
             assert words in text, words
 
 
-def test_the_readme_gives_no_pin_setting_the_software_refuses():
+def test_the_guide_of_a_faulty_gun_opens_with_the_warning():
+    from boresight_case.buildability import known
+
+    opening = {name: text.split("\n## ")[0] for name, text in DOCS.items()}
+    faulty = any(g.startswith("modular") for k in known.known() for g in k.guns)
+    warned = opening["modular-gun.md"].split("\n\n")[1]
+    assert ("**Do not print or wire this gun yet" in warned) == faulty
+    assert ("README.md#what-can-be-built-today" in warned) == faulty
+    assert "Do not print" not in opening["small-gun.md"]
+
+
+def test_the_guides_give_no_pin_setting_the_software_refuses():
     source = (REPO / "src/boresight/gun/config.py").read_text()
     block = source[source.index("class PinsConfig") :].split("@dataclass")[0]
     keys = set(re.findall(r"^    (\w+):", block, re.M))
     assert {"trigger", "led"} <= keys
-    for key in re.findall(r"`\[pins\] (\w+)", README):
+    for key in re.findall(r"`\[pins\] (\w+)", "\n".join(DOCS.values())):
         assert key in keys, key
 
 

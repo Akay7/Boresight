@@ -24,8 +24,8 @@ replacement for it.
 To play, add `--play`. It skips the measuring, the window goes away after
 the calibration, and your hand moves the real cursor. BAM clicks where you
 aimed when you began to shout. Ctrl+C in the terminal stops it. Moving the
-cursor needs access to `/dev/uinput`, as the server does: see "/dev/uinput
-permission" in the [main README](../../README.md).
+cursor needs access to `/dev/uinput`, as the server does: see
+[Access to uinput](../../docs/pc-setup.md#access-to-uinput).
 
 Keep your head in one place. Sighting along a finger depends on where the
 eye is, so moving your head moves the aim until you calibrate again.

@@ -55,7 +55,8 @@ the tools in `buildability/reach.py`, and the paths in
 
 ## 1. Build it from the text alone
 
-Use only `README.md` and the gun's `bom.md`. Go step by step, as someone
+Use only `README.md`, the gun's own guide (`small-gun.md` or
+`modular-gun.md`) and its `bom.md`. Go step by step, as someone
 who has never seen the gun.
 
 - [ ] At each step, do you have every part it names, and can you tell which

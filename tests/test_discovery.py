@@ -3,7 +3,8 @@
 Driven with a fake zeroconf throughout, so nothing here reaches the
 network: what is checked is what the server would announce, when it
 would, and that it withdraws it. A live check against a real network is
-`avahi-browse -rt _boresight._tcp` (see README, "Finding the server").
+`avahi-browse -rt _boresight._tcp` (see
+docs/pc-setup.md, "How a gun finds the server").
 """
 
 from __future__ import annotations

@@ -12,9 +12,8 @@ declines to decide what to do about a low-confidence aim point, leaving
 it to its consumer; this module is that consumer, and without temporal
 context the only honest answers are "emit it and say how much evidence
 it rests on" and "when there is nothing to solve, emit nothing".
-Holding the last good pose and decaying it -- README's actual answer to
-dropout -- needs state, and belongs to the filtering stage that lands
-on this seam next.
+Holding the last aim through a dropout needs state, and lives a layer
+above, in `aim_hold.py`; smoothing lives a layer below, in `inject.py`.
 
 `process_frame` can also be asked for the geometry behind its answer,
 as a `FrameDebug`. That is opt-in per call rather than a property of
@@ -191,7 +190,7 @@ class FrameResult:
 
 
 def _as_grayscale(frame: np.ndarray) -> np.ndarray:
-    """README's pipeline starts here, and a camera hands over colour."""
+    """The pipeline starts here, and a camera hands over colour."""
     if frame.ndim == 3:
         return cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     return frame
@@ -205,8 +204,7 @@ def _as_grayscale(frame: np.ndarray) -> np.ndarray:
 # (KDE's Electric Borders "Show Desktop", touch edge-swipe overview,
 # and similar), which reads as windows minimizing or rearranging
 # themselves for no apparent reason. A margin this small is
-# imperceptible against the accuracy numbers in README's "Marker
-# visibility and accuracy" section.
+# imperceptible against the numbers in docs/how-it-works.md, "Accuracy".
 EDGE_MARGIN = 0.01
 
 

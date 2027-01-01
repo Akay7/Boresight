@@ -17,8 +17,8 @@ GROUND_TRUTH_HOMOGRAPHY = np.array(
     dtype=np.float64,
 )
 
-# The 8-marker layout (4 corners + 4 edge midpoints) from README's Marker
-# system section, in screen-plane mm.
+# The 8-marker layout (4 corners + 4 edge midpoints) of the reference
+# layout, in screen-plane mm.
 SCREEN_MARKER_CORNERS_MM = [
     (-60.0, -60.0),
     (610.0, -60.0),
