@@ -187,6 +187,7 @@
 ## 19. Printed caps for the switches
 
 - [x] 19.1 Add a printed trigger and a smaller printed side button for the MX switches, each in its own file, written by `build-small`. Verify that they print without support, take the stem, clear the housing and both halves through the whole travel, and that a cap too big and one that hangs are caught.
+- [x] 19.2 Make the caps' post small enough for a box switch too, give each cap a stem clearance in `[printer]`, and write a stem coupon with both kinds of post at five clearances. Verify that the posts go into both switches, that the coupon's posts are the caps' own, and that it prints without support.
 
 ## Workflow follow-up
 

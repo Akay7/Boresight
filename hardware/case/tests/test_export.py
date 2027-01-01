@@ -263,4 +263,51 @@ def test_coupon_is_one_print_of_four_loose_pieces():
 def test_coupon_command_writes_its_parts(tmp_path):
     assert cli.main(["coupon", "--out", str(tmp_path)]) == 0
     names = {p.name for p in (tmp_path / "coupon").iterdir()}
-    assert names == {"coupon.stl", "coupon.3mf", "README.md"}  # one print
+    prints = {f"{n}.{e}" for n in ("coupon", "stem-coupon") for e in ("stl", "3mf")}
+    assert names == {*prints, "README.md"}
+
+
+def test_stem_coupon_prints_without_support_in_two_loose_strips():
+    from boresight_case import checks
+    from boresight_case.buildability.printing import faults
+    from boresight_case.mesh import to_manifold
+
+    (p,) = coupon.stem_parts()
+    o = to_manifold(p.oriented())
+    assert len(o.decompose()) == 2 and abs(o.bounding_box()[2]) < 0.001
+    assert checks.overhangs(p.name, o) == [] and faults(o) == []
+    assert p.shape.volume * coupon.PLA_G_PER_MM3 < 10.0
+
+
+def test_stem_coupon_posts_are_the_caps_own():
+    """The post a user picks, and the cap built from its clearance, have the
+    same outline, and print the same way up."""
+    from boresight_case.config import Printer
+    from boresight_case.geom import box
+    from boresight_case.mesh import to_manifold
+    from boresight_case.small import caps
+
+    end, body = caps.BOSS_X, caps.BODY_X
+    strips = {
+        caps.SIDE_BUTTON: coupon.button_stems(),
+        caps.TRIGGER: coupon.trigger_stems(),
+    }
+    for i, c in enumerate(coupon.STEM_CLEARANCES):
+        made = caps.shapes(Printer(button_stem_clearance=c, trigger_stem_clearance=c))
+        for name, strip in strips.items():
+            only = to_manifold(box(end - 1, body - 0.01, -4, 4, -4, 4))
+            post = to_manifold(made[name]) ^ only
+            # From the switch's frame to the strip's.
+            if name == caps.SIDE_BUTTON:
+                top = strip.bounding_box().min.Z + body + 2.5
+                post = post.rotate([0, 90, 0]).translate(
+                    [i * coupon.STEM_PITCH, 0, top]
+                )
+            else:
+                post = post.rotate([0, 0, 90])
+                post = post.translate([i * coupon.STEM_PITCH, 0, caps.BLADE_W / 2])
+            assert post.volume() > 10.0
+            assert (post - to_manifold(strip)).volume() < 0.01, (name, c)
+            b = post.bounding_box()
+            near = to_manifold(box(b[0], b[3], b[1], b[4], b[2], b[5]))
+            assert ((to_manifold(strip) ^ near) - post).volume() < 0.02, (name, c)

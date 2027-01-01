@@ -25,6 +25,21 @@ nut pocket that holds a nut without forcing gives `interference`.
 The round pegs set nothing: they show how thick the printer makes a peg.
 The gun's own Pi pegs use `clearance`, as all four must enter together.
 
+`stem-coupon` is a second, smaller file, only for the small gun's printed
+trigger and side buttons. Its two strips have the caps' own posts, five on
+each, at stem clearances 0.00, 0.05, 0.10, 0.15 and 0.20 mm (1 to 5 dots).
+Print it with the settings of the caps: 0.12 to 0.16 mm layers, 100% infill.
+
+- The flat strip, its posts up, prints as the side button does: it gives
+  `button_stem_clearance`.
+- The bar, its posts out of one side, prints as the trigger does: it gives
+  `trigger_stem_clearance`.
+
+Push a loose MX switch onto each post, the switch's pins toward the dots on
+the flat strip and toward either end of the bar. Take the post with the
+fewest dots that goes on by hand, and check that the strip then hangs from
+the switch without falling off.
+
 The board frames are made at the current setting. A board that does not go
 in needs a larger `clearance`.
 """
@@ -41,6 +56,7 @@ from boresight_case.geom import Z, box, cylinder, hexagon_prism, union
 from boresight_case.interfaces import Fit
 from boresight_case.joints import pi_pegs
 from boresight_case.model import PLA_OR_PETG, Printed
+from boresight_case.small import caps
 from boresight_case.vendor import (
     ESP32_H,
     ESP32_W,
@@ -55,6 +71,9 @@ CLEARANCES = (0.15, 0.20, 0.25, 0.30, 0.35)
 # Tighter than the sockets: a real Pi still went onto a 0.15 mm peg.
 PEG_CLEARANCES = (0.0, 0.05, 0.10, 0.15, 0.20)
 INTERFERENCES = (0.0, 0.05, 0.10)
+STEM_CLEARANCES = (0.0, 0.05, 0.10, 0.15, 0.20)
+# A switch pressed onto one post reaches 7.8 mm from it: clear of the next.
+STEM_PITCH = 12.0
 TENON = 6.0
 PITCH = 11.0
 # PLA's density, for the filament estimate.
@@ -173,6 +192,60 @@ def coupon_parts(fit: Fit | None = None) -> list[Printed]:
     ]
 
 
+def button_stems() -> Part:
+    """Posts as the side button prints them: up from a strip."""
+    top = caps.BODY_X + 2.5
+    strip = union(
+        Location((i * STEM_PITCH, 0, 0), (0, 90, 0))
+        * caps.with_stem(box(caps.BODY_X, top, -5, 11.5, -6.01, 6.01), c)
+        for i, c in enumerate(STEM_CLEARANCES)
+    )
+    dots = [
+        _dots(i * STEM_PITCH, 9.7, i + 1, -caps.BODY_X)
+        for i in range(len(STEM_CLEARANCES))
+    ]
+    return Location((0, 0, top)) * (strip + union(dots))
+
+
+def trigger_stems() -> Part:
+    """Posts as the trigger prints them: out of a bar's side, as high as it."""
+    half = caps.BLADE_W / 2
+    end = caps.BODY_X + 5.0
+    bar = union(
+        Location((i * STEM_PITCH, 0, 0), (0, 0, 90))
+        * caps.with_stem(box(caps.BODY_X, end, -6.01, 6.01, -half, half), c)
+        for i, c in enumerate(STEM_CLEARANCES)
+    )
+    dots = [
+        _dots(i * STEM_PITCH, end - 2.0, i + 1, half)
+        for i in range(len(STEM_CLEARANCES))
+    ]
+    return Location((0, 0, half)) * (bar + union(dots))
+
+
+def stem_shape() -> Part:
+    """The two strips side by side on the bed."""
+    bar = trigger_stems()
+    gap = button_stems().bounding_box().max.Y + 4.0 - bar.bounding_box().min.Y
+    return button_stems() + Location((0, gap, 0)) * bar
+
+
+def stem_parts() -> list[Printed]:
+    """The small gun's caps only, so it is a print of its own."""
+    return [
+        Printed(
+            "stem-coupon",
+            stem_shape(),
+            Z,
+            "coupon",
+            kind="coupon",
+            material=PLA_OR_PETG,
+            perimeters=4,
+            infill=100,
+        )
+    ]
+
+
 def filament_grams() -> float:
     """An upper bound: the parts' solid volume, as if printed 100% full."""
     return sum(p.shape.volume for p in coupon_parts()) * PLA_G_PER_MM3
@@ -183,10 +256,12 @@ def build_coupon(printer: Printer, out: Path) -> Path:
 
     d = out / "coupon"
     d.mkdir(parents=True, exist_ok=True)
-    for p in coupon_parts(Fit.of(printer)):
+    for p in [*coupon_parts(Fit.of(printer)), *stem_parts()]:
         write_mesh(p.oriented(), d / p.name)
     (d / "README.md").write_text(
         __doc__.strip() + f"\n\nCurrent setting: clearance {printer.clearance:g} mm, "
-        f"interference {printer.interference:g} mm.\n"
+        f"interference {printer.interference:g} mm, button_stem_clearance "
+        f"{printer.button_stem_clearance:g} mm, trigger_stem_clearance "
+        f"{printer.trigger_stem_clearance:g} mm.\n"
     )
     return d

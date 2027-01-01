@@ -308,7 +308,7 @@ def printed_caps(
     the same room in the gun as the keycaps they replace."""
     from boresight_case.buildability.printing import faults
 
-    shapes = shapes if shapes is not None else caps.shapes()
+    shapes = shapes if shapes is not None else caps.shapes(gun.printer)
     closed = _closed(m)
     out = []
     for name, shape in shapes.items():

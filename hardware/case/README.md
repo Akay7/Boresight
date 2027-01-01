@@ -567,6 +567,37 @@ The other pieces are checks:
   nothing: the gun's four pegs must enter the Pi together, so they use
   `clearance` too.
 
+### Setting the stem clearance
+
+Only for the small gun's printed trigger and side buttons. They grip a
+switch's moulded stem, so they need a much smaller gap than `clearance`, and
+have two settings of their own. The `coupon` command also writes
+`dist/coupon/stem-coupon.stl`, a small print with the caps' own posts on it:
+
+1. Print it as exported, in the caps' filament and with their settings:
+   0.12 to 0.16 mm layers, 100% infill, no supports.
+2. Push a loose MX switch, its stem first, onto the posts. On the flat
+   strip the switch's pins go toward the dots; on the bar, toward either end
+   of it.
+3. On each strip take the post with the fewest dots that goes on by hand.
+   Lift the switch: the strip must hang from it.
+
+   | Dots | Stem clearance |
+   | --- | --- |
+   | 1 | 0.00 |
+   | 2 | 0.05, the default |
+   | 3 | 0.10 |
+   | 4 | 0.15 |
+   | 5 | 0.20 |
+
+4. Put both numbers in `my-printer.toml`, and build the small gun with it:
+
+       [printer]
+       button_stem_clearance = 0.05   # the flat strip, posts up
+       trigger_stem_clearance = 0.10  # the bar, posts out of its side
+
+The halves do not change with these: print only the caps again.
+
 ## The small gun
 
 A second, much simpler gun for a child's hand, separate from the modular
@@ -770,10 +801,10 @@ dirt out.
 - Instead of buying keycaps you can print them: `small-trigger-mx.stl` once,
   a curved trigger, and `small-side-button-mx.stl` twice. They push onto the
   stem of an MX switch. The trigger's tip points down and forward, and the
-  side button's long side lies along the gun. Try each on a loose switch
-  first: it must go on by hand, stay on, and come back up when pressed. Scrape
-  a tight slot with a knife tip; a drop of glue holds a loose cap, but keep it
-  out of the switch.
+  side button's long side lies along the gun. Print the stem coupon first and
+  set the two stem clearances from it: `clearance` does not change these
+  caps. Try each on a loose switch: it must go on by hand, stay on, and come
+  back up when pressed.
 - The gun is not for children under 3: a keycap can be pulled off and
   swallowed. An older child should use it with an adult nearby, on a
   cable no longer than needed.

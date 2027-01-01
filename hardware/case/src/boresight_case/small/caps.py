@@ -17,12 +17,14 @@ from build123d import (
     Location,
     Part,
     Plane,
+    Rectangle,
     RectangleRounded,
     Wire,
     chamfer,
     extrude,
 )
 
+from boresight_case.config import Printer
 from boresight_case.geom import box, union
 from boresight_case.small import layout as L
 from boresight_case.vendor import MX_ABOVE, MX_STEM_TOP, MX_TRAVEL
@@ -32,13 +34,17 @@ COUNT = {TRIGGER: 1, SIDE_BUTTON: 2}
 
 # The switch: the stem's cross is 4.0 to 4.1 mm each way and 3.6 mm long, its
 # arm across 1.25 to 1.3 mm thick and its arm up 1.05 to 1.15. The hole round it
-# takes a boss of at most 5.5 (up) by 7.2 mm (across). From the Deskthority wiki
-# and the KeyV2 keycap library.
+# takes a boss of at most 5.5 (up) by 7.2 mm (across), and a box switch, with a
+# wall round its cross, one of 6 by 6. From the Deskthority wiki and the KeyV2
+# keycap library.
 CROSS_LEN = 3.6
-# The slots, drawn about 0.1 mm wide of the stem: a printed slot closes by that.
-SLOT = 4.25
-SLOT_ACROSS, SLOT_UP = 1.38, 1.25
-BOSS = (5.3, 6.6)  # up, across
+# The slots' length, and the arms they take: each slot is wider than its arm by
+# the printer's stem clearance on each side, as a printed slot closes. The arm
+# up has 0.05 mm more: its slot has a roof over air when the trigger prints.
+SLOT = 4.4  # at most: a tight slot is shorter, or its roof hangs too far
+ARM_ACROSS, ARM_UP = 1.3, 1.2
+LEAD_IN = 0.25  # the slots' mouth is wider by this on each side
+BOSS = (5.2, 5.6)  # up, across: into either kind of switch, and a print grows
 BOSS_X = MX_STEM_TOP - CROSS_LEN  # its end rests on the stem's shoulder
 SLOT_END = MX_STEM_TOP + 0.4
 # The body's underside stays this far off the housing when it is pressed.
@@ -68,22 +74,36 @@ BLADE_EDGE = 0.8
 BLADE_ROUND = 1.2  # every corner of the side view
 
 
-def _with_stem(body: Part, edge: float) -> Part:
+def with_stem(body: Part, clearance: float, edge: float = 0.5) -> Part:
     """The body with its boss, slotted for the stem's cross."""
+    slot_across, slot_up = ARM_ACROSS + 2 * clearance, ARM_UP + 2 * clearance
     up, across = BOSS[0] / 2, BOSS[1] / 2
     boss = box(BOSS_X, BODY_X + 1.5, -up, up, -across, across)
     boss = chamfer(boss.edges().filter_by(Axis.X), edge)
-    s = SLOT / 2
+    length = min(SLOT, SLOT - 0.1 + 2 * clearance)
+    s = length / 2
+    # The slot across runs out of both sides of the boss, below the body: its
+    # two halves give a little, and no thin wall is left at the slot's ends.
     slot = union(
         [
-            box(BOSS_X - 1, SLOT_END, -SLOT_ACROSS / 2, SLOT_ACROSS / 2, -s, s),
-            box(BOSS_X - 1, SLOT_END, -s, s, -SLOT_UP / 2, SLOT_UP / 2),
+            box(BOSS_X - 1, SLOT_END, -slot_across / 2, slot_across / 2, -s, s),
+            box(BOSS_X - 1, BODY_X, -slot_across / 2, slot_across / 2, -across, across),
+            box(BOSS_X - 1, SLOT_END, -s, s, -slot_up / 2, slot_up / 2),
+            _mouth(slot_across, 2 * across) & box(0, 30, -s, s, -across, across),
+            _mouth(length, slot_up) & box(0, 30, -s, s, -across, across),
         ]
     )
     return body + boss - slot
 
 
-def side_button() -> Part:
+def _mouth(up: float, across: float) -> Part:
+    """A slot's bevelled way in, at the boss's end."""
+    end = Plane(origin=(BOSS_X, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
+    wide = Rectangle(up + 2 * LEAD_IN, across + 2 * LEAD_IN)
+    return extrude(end * wide, LEAD_IN, taper=44.9)
+
+
+def side_button(clearance: float = Printer.button_stem_clearance) -> Part:
     up, across = BUTTON
     face = Plane(origin=(BODY_X, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
     body = extrude(
@@ -91,7 +111,7 @@ def side_button() -> Part:
     )
     body = chamfer(body.faces().sort_by(Axis.X)[-1].edges(), BUTTON_EDGE)
     under = body.faces().sort_by(Axis.X)[0].edges()
-    return _with_stem(chamfer(under, 0.5), 0.5)
+    return with_stem(chamfer(under, 0.5), clearance)
 
 
 def _blade_side() -> Face:
@@ -108,16 +128,20 @@ def _blade_side() -> Face:
     return Face(_round(Wire(edges), BLADE_ROUND, BLADE_ROUND, True))
 
 
-def trigger() -> Part:
+def trigger(clearance: float = Printer.trigger_stem_clearance) -> Part:
     body = extrude(_blade_side(), amount=BLADE_W / 2, both=True)
     ends = body.faces().sort_by(Axis.Z)
     body = chamfer([*ends[0].edges(), *ends[-1].edges()], BLADE_EDGE)
-    return _with_stem(body, 0.5)
+    return with_stem(body, clearance)
 
 
-def shapes() -> dict[str, Part]:
+def shapes(printer: Printer | None = None) -> dict[str, Part]:
     """Each cap in its switch's frame."""
-    return {TRIGGER: trigger(), SIDE_BUTTON: side_button()}
+    p = printer or Printer()
+    return {
+        TRIGGER: trigger(p.trigger_stem_clearance),
+        SIDE_BUTTON: side_button(p.button_stem_clearance),
+    }
 
 
 def oriented(name: str, shape: Part) -> Part:

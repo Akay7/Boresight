@@ -21,6 +21,8 @@ One TOML file, like the repository's other settings files:
     clearance = 0.25
     interference = 0.05
     fastener = "nut"           # or "insert"
+    button_stem_clearance = 0.05   # the small gun's printed side buttons
+    trigger_stem_clearance = 0.05  # and its printed trigger
 
 Every key is optional. Validity is checked here, before any geometry is
 built, so a configuration that cannot be assembled never reaches the CAD
@@ -100,6 +102,11 @@ class Printer:
     # Every press fit (nut traps, magnets of a remix) closes by this much.
     interference: float = 0.05
     fastener: str = "nut"
+    # The small gun's printed caps grip a switch's moulded stem: their slots
+    # open by this much per side. Two, as the button prints on its face and the
+    # trigger on its side; tune them with the stem coupon.
+    button_stem_clearance: float = 0.05
+    trigger_stem_clearance: float = 0.05
 
 
 @dataclass(frozen=True)
@@ -209,6 +216,11 @@ def _check_printer(p: Printer) -> None:
         raise ConfigError(
             f"printer interference must be 0 to 0.5 mm, not {p.interference!r}"
         )
+    for key in ("button_stem_clearance", "trigger_stem_clearance"):
+        if not 0.0 <= getattr(p, key) <= 0.25:
+            raise ConfigError(
+                f"printer {key} must be 0 to 0.25 mm, not {getattr(p, key)!r}"
+            )
     _check_choice("printer fastener", p.fastener, FASTENERS)
 
 
@@ -224,7 +236,14 @@ _BUILD_KEYS = {
     "feedback",
     "buttons",
 }
-_PRINTER_KEYS = {"volume", "clearance", "interference", "fastener"}
+_PRINTER_KEYS = {
+    "volume",
+    "clearance",
+    "interference",
+    "fastener",
+    "button_stem_clearance",
+    "trigger_stem_clearance",
+}
 
 
 def from_dict(data: Mapping[str, Any]) -> Config:
@@ -257,6 +276,12 @@ def _printer(printer: Mapping[str, Any]) -> Printer:
             clearance=float(printer.get("clearance", Printer.clearance)),
             interference=float(printer.get("interference", Printer.interference)),
             fastener=printer.get("fastener", Printer.fastener),
+            button_stem_clearance=float(
+                printer.get("button_stem_clearance", Printer.button_stem_clearance)
+            ),
+            trigger_stem_clearance=float(
+                printer.get("trigger_stem_clearance", Printer.trigger_stem_clearance)
+            ),
         )
     except (TypeError, ValueError) as e:
         raise ConfigError(f"[printer]: {e}") from None
