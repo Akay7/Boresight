@@ -261,7 +261,12 @@ def test_the_readme_says_what_each_folder_holds() -> None:
 def test_every_guide_is_on_the_site() -> None:
     pages = (REPO / "website/hooks.py").read_text(encoding="utf-8")
     navigation = (REPO / "mkdocs.yml").read_text(encoding="utf-8")
-    guides = [*_files("docs/*.md"), *_files("hardware/case/*-gun.md")]
+    guides = [
+        *_files("docs/*.md"),
+        *_files("hardware/case/*-gun.md"),
+        *_files("experiments/*/README.md"),
+        "native/vulkan_overlay/README.md",
+    ]
     assert guides
     for guide in guides:
         page = re.search(rf'"{re.escape(guide)}": "([\w-]+\.md)"', pages)

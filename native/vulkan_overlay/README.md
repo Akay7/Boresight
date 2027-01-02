@@ -6,8 +6,9 @@ exists for exactly one case the window-based overlay
 (`python -m boresight.overlay`) cannot reach: a title running exclusive
 fullscreen, where compositing is bypassed entirely and there is no
 window stack for an overlay window to sit above. See
-`openspec/changes/add-vulkan-present-overlay/` (proposal, design, spec)
-for the full rationale and decisions this implementation follows.
+[its plan](../../openspec/changes/archive/2026-09-26-add-vulkan-present-overlay/design.md)
+for the full rationale and decisions this implementation follows; "design.md"
+below is that file.
 
 This directory is entirely optional. Nothing in the default
 `uv sync` / `pip install boresight` path references it, the same way

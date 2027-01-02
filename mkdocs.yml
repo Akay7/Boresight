@@ -36,6 +36,7 @@ theme:
 
 markdown_extensions:
   - tables
+  - sane_lists  # a list that goes on at 2 starts at 2, as on GitHub
   - admonition
   - attr_list
   - toc:
@@ -59,9 +60,13 @@ nav:
       - Printed case: case.md
       - Small printed gun: case-small-gun.md
       - Modular printed gun: case-modular-gun.md
+  - Aim without a camera on the gun:
+      - Bare hand: experiment-hand.md
+      - Coloured balls: experiment-balls.md
   - Set up and play:
       - Set up the PC: pc-setup.md
       - Markers: markers.md
+      - Markers in Vulkan games: vulkan-overlay.md
       - Settings and calibration: settings.md
   - Understand and change:
       - How it works: how-it-works.md
@@ -81,6 +86,9 @@ watch:
   - hardware/case/small-gun.md
   - hardware/case/modular-gun.md
   - deploy/pi/README.md
+  - experiments/hand/README.md
+  - experiments/balls/README.md
+  - native/vulkan_overlay/README.md
   - website/flash
   - website/hooks.py
   - website/flasher.py

@@ -187,6 +187,68 @@ def test_code_is_left_alone(tmp_path: Path) -> None:
     assert "    [indented code](src/boresight/server.py)" in rewritten
 
 
+STEPS = """Do this:
+1. First, which is
+   wrapped.
+
+   Its second paragraph:
+
+       a command
+
+   **Check:**
+   - one
+   - two
+2. Second.
+
+   ```sh
+   if true; then
+     echo
+   fi
+   ```
+
+Text that is wrapped before
+2. a number, and code:
+
+    - not a list
+"""
+
+STEPS_ON_THE_SITE = """Do this:
+
+1. First, which is
+    wrapped.
+
+    Its second paragraph:
+
+        a command
+
+    **Check:**
+
+    - one
+    - two
+
+2. Second.
+
+    ```sh
+    if true; then
+      echo
+    fi
+    ```
+
+Text that is wrapped before
+2. a number, and code:
+
+    - not a list
+"""
+
+
+def test_what_belongs_to_a_step_stays_in_it(tmp_path: Path) -> None:
+    assert hooks.rewrite_page(STEPS, "README.md", tmp_path) == STEPS_ON_THE_SITE
+
+
+def test_lists_already_indented_for_the_site_are_kept() -> None:
+    assert hooks.reindent_lists(STEPS_ON_THE_SITE).split() == STEPS.split()
+
+
 @pytest.fixture
 def vendor(tmp_path: Path) -> Path:
     """Stands in for the fetched ESP Web Tools: nothing here downloads."""

@@ -10,8 +10,8 @@ servable locally, with the firmware flasher as one of its pages.
 ### Requirement: The documentation is published as one site
 The project SHALL build a documentation site whose pages are the main
 README, the guides, and the documents of the ESP32-CAM firmware, the
-printable case and the Pi gun, with search, and with navigation grouped by
-what the reader wants to do. These documents SHALL stay the single source:
+printable case, the Pi gun, the experiments and the Vulkan layer, with
+search, and with navigation grouped by what the reader wants to do. These documents SHALL stay the single source:
 the site SHALL be generated from them, not kept as a second copy.
 
 #### Scenario: A README section appears on the site
