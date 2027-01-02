@@ -178,16 +178,24 @@ def _said(name: str) -> str:
             re.sub(r"^\s*(//|#|\*|/\*)\s?", "", line) for line in text.splitlines()
         )
         return " ".join(" ".join(lines).split())
-    said = [
-        node.value
-        for node in ast.walk(ast.parse(text))
-        if isinstance(node, ast.Constant) and isinstance(node.value, str)
-    ]
-    comments = [
-        token.string.lstrip("# ")
-        for token in tokenize.generate_tokens(io.StringIO(text).readline)
-        if token.type == tokenize.COMMENT
-    ]
+    # Tokens, not a syntax tree: the case and the experiments need a newer
+    # Python than the one that may be running this.
+    said, comments, string = [], [], ""
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        if token.type == tokenize.STRING:
+            value = ast.literal_eval(token.string)
+            string += value if isinstance(value, str) else ""
+        elif token.type == tokenize.FSTRING_MIDDLE:
+            string += token.string
+        elif token.type == tokenize.COMMENT:
+            comments.append(token.string.lstrip("# "))
+        elif token.type not in (
+            tokenize.NL,
+            tokenize.FSTRING_START,
+            tokenize.FSTRING_END,
+        ):
+            said.append(string)
+            string = ""
     return "\n".join(" ".join(part.split()) for part in [*said, " ".join(comments)])
 
 
