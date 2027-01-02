@@ -21,12 +21,12 @@ markers, and a room wall behind it.
   * The bezel, the printed cardstock and the room wall are real
     Principled BSDF surfaces lit by area lamps; only the panel is
     emissive, because a screen genuinely emits. That is what makes
-    README's dominant failure mode -- a bright screen beside dim paper
+    the main problem with printed tags -- a bright screen beside dim paper
     in a dim room -- an actual optical consequence with real falloff,
     highlights and blown highlights, rather than three brightness
     constants. A roughness map distinguishes matte cardstock from the
-    semi-gloss bezel, the distinction README's "matte substrate only"
-    warning turns on.
+    semi-gloss bezel, which is why printed tags must be on matte
+    paper.
   * Rendered with Cycles on CPU at a fixed seed. Cycles is slower than
     Eevee (~6s vs ~0.8s a frame) but was verified pixel-identical
     across independent runs, where Eevee differed by 1 LSB -- and the

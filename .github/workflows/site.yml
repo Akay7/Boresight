@@ -1,7 +1,7 @@
-# The project site (mkdocs.yml): the READMEs, rendered, with the ESP32-CAM
-# flasher as one of its pages.
+# The project site (mkdocs.yml): the guides and READMEs, rendered, with the
+# ESP32-CAM flasher as one of its pages.
 #
-# Built strictly on every push and pull request, so a README change that
+# Built strictly on every push and pull request, so a change that
 # breaks a link fails its own pull request. Deployed to GitHub Pages from
 # main only -- Pages refuses a deploy from a tag -- with the latest
 # release's firmware bundle in the flasher, fetched at build time so no

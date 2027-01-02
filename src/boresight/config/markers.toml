@@ -1,8 +1,8 @@
 # Reference marker layout.
 #
 # This is the layout the checked-in Blender fixtures render and that
-# every accuracy figure in README's "Marker visibility and accuracy"
-# section was measured against -- not a layout for your TV. A real
+# every accuracy figure in docs/how-it-works.md, "Accuracy",
+# was measured against -- not a layout for your TV. A real
 # installation needs its own measurements (the marker map calibration
 # tool is a separate milestone). A test asserts this file and the
 # fixture manifests stay in agreement, so editing it will fail the

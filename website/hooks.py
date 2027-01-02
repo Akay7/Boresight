@@ -1,10 +1,11 @@
-"""MkDocs hook: assemble the site from the READMEs before every build.
+"""MkDocs hook: assemble the site from the documents before every build.
 
-The READMEs are written for GitHub, where a link is a path in the
-repository. On the site most of those paths do not exist, so each README
-is copied into `website/docs/` as a page with its links rewritten:
+The guides in `docs/` and the components' READMEs are written for GitHub,
+where a link is a path in the repository. On the site most of those paths
+do not exist, so each document is copied into `website/generated/` as a
+page with its links rewritten:
 
-- a link to another of the site's READMEs goes to that page;
+- a link to another of the site's documents goes to that page;
 - an image is copied under `assets/` and shown from there;
 - a link to any other file or directory in the repository goes to it on
   GitHub, since the site does not carry the source;
@@ -12,7 +13,7 @@ is copied into `website/docs/` as a page with its links rewritten:
   it, so a broken link is never published.
 
 It also copies in the flashing page and ESP Web Tools -- fetched first
-by `tools/vendor-esp-web-tools.sh`, at its pinned version and hash, if
+by `website/vendor-esp-web-tools.sh`, at its pinned version and hash, if
 this checkout does not have it yet -- and puts a
 firmware bundle beside the page: from `BORESIGHT_FIRMWARE` (a build
 directory, or a ready bundle such as a release's), else this checkout's
@@ -20,7 +21,7 @@ directory, or a ready bundle such as a release's), else this checkout's
 the page explains.
 
 Files are written only when their content changed: `mkdocs serve`
-rebuilds when `website/docs/` changes, and rewriting everything each time
+rebuilds when `website/generated/` changes, and rewriting everything each time
 would rebuild forever.
 """
 
@@ -38,17 +39,30 @@ REPO = Path(__file__).resolve().parent.parent
 WEBSITE = REPO / "website"
 GITHUB = "https://github.com/Akay7/Boresight"
 
-# Repository README -> page, in the order the navigation lists them.
+# Document in the repository -> page. Every page is at the top level, as
+# links between them are rewritten to the bare page name. The first four
+# are addresses others link to: keep them.
 PAGES = {
     "README.md": "index.md",
     "firmware/boresight-cam/README.md": "firmware.md",
     "hardware/case/README.md": "case.md",
     "deploy/pi/README.md": "pi-gun.md",
+    "hardware/case/small-gun.md": "case-small-gun.md",
+    "hardware/case/modular-gun.md": "case-modular-gun.md",
+    "docs/pc-setup.md": "pc-setup.md",
+    "docs/phone.md": "phone.md",
+    "docs/esp32-cam.md": "esp32-cam.md",
+    "docs/markers.md": "markers.md",
+    "docs/settings.md": "settings.md",
+    "docs/status.md": "status.md",
+    "docs/how-it-works.md": "how-it-works.md",
+    "docs/protocol.md": "protocol.md",
+    "docs/development.md": "development.md",
 }
 IMAGE_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"}
 DEFAULT_FIRMWARE = REPO / "firmware" / "boresight-cam" / "build"
 VENDOR = WEBSITE / "vendor"
-VENDOR_SCRIPT = REPO / "tools" / "vendor-esp-web-tools.sh"
+VENDOR_SCRIPT = WEBSITE / "vendor-esp-web-tools.sh"
 
 # [text](target) and ![alt](target), with an optional "title".
 _LINK = re.compile(r"(!?\[[^\]]*\])\(\s*<?([^)\s>]+)>?(\s+\"[^\"]*\")?\s*\)")
@@ -66,7 +80,7 @@ def write_if_changed(path: Path, data: bytes) -> None:
 
 
 def rewrite_target(target: str, source: str, docs: Path) -> str:
-    """What `target`, written in the README at repository path `source`,
+    """What `target`, written in the document at repository path `source`,
     should be on the site."""
     if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith(("#", "/")):
         return target  # a URL, an anchor on the same page, or site-absolute
@@ -89,7 +103,7 @@ def rewrite_target(target: str, source: str, docs: Path) -> str:
 
 
 def rewrite_page(text: str, source: str, docs: Path) -> str:
-    """The README's text with its links rewritten, leaving code alone."""
+    """The document's text with its links rewritten, leaving code alone."""
     lines = []
     in_fence = False
     for line in text.splitlines(keepends=True):

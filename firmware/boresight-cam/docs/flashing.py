@@ -31,7 +31,7 @@ ADAPTER_SPACING = 1.1
 # no two wires cross on their way round the board.
 ADAPTER = ["5V", "GND", "3V3", "BOOT", "EN", "RX", "TX"]
 UNUSED = {"3V3", "BOOT", "EN"}
-# What to do with the wiring is in the READMEs, next to the picture.
+# What to do with the wiring is in docs/esp32-cam.md, next to the picture.
 
 
 def route(drawing, start, level, lane, end, color) -> None:

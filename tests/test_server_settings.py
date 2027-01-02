@@ -7,6 +7,7 @@ what the server would have been started with.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -14,7 +15,13 @@ import pytest
 
 from boresight import server
 from boresight.detect import TrackerOptions
-from boresight.settings import SettingsError, ViewPreferences, resolve_settings
+from boresight.marker_map import parse_marker_map
+from boresight.settings import (
+    TUNING_RANGES,
+    SettingsError,
+    ViewPreferences,
+    resolve_settings,
+)
 
 
 def _write(path: Path, text: str) -> Path:
@@ -148,13 +155,39 @@ def test_a_misspelled_key_in_a_flag_names_the_flag(tmp_path: Path) -> None:
         _buttons(tmp_path / "none.toml", a="spcae")
 
 
-def test_the_readmes_settings_files_load(tmp_path: Path) -> None:
-    readme = Path(__file__).parent.parent / "README.md"
-    section = readme.read_text(encoding="utf-8").split("### The settings file")[1]
-    examples = [part.split("```")[0] for part in section.split("```toml\n")[1:3]]
-    for example in examples:
-        assert "[buttons]" in example
-        resolve_settings(_write(tmp_path / "config.toml", example), env={})
+def test_the_guides_settings_files_load(tmp_path: Path) -> None:
+    docs = Path(__file__).parent.parent / "docs"
+    examples = {
+        name: [
+            part.split("```")[0]
+            for part in (docs / name).read_text(encoding="utf-8").split("```toml\n")[1:]
+        ]
+        for name in ("settings.md", "esp32-cam.md", "markers.md")
+    }
+    # A marker layout is another file, checked below.
+    examples["markers.md"] = [e for e in examples["markers.md"] if "[view]" in e]
+    assert sum("[buttons]" in e for e in examples["settings.md"]) == 2
+    for name, files in examples.items():
+        assert files, name
+        for example in files:
+            resolve_settings(_write(tmp_path / "config.toml", example), env={})
+
+
+def test_the_guides_marker_layout_loads() -> None:
+    guide = Path(__file__).parent.parent / "docs" / "markers.md"
+    parts = guide.read_text(encoding="utf-8").split("```toml\n")[1:]
+    (example,) = [p.split("```")[0] for p in parts if "[[marker]]" in p]
+    assert set(parse_marker_map(tomllib.loads(example)).markers) == {0, 4}
+
+
+def test_the_guides_tuning_table_has_the_real_ranges() -> None:
+    guide = Path(__file__).parent.parent / "docs" / "settings.md"
+    rows = re.findall(
+        r"^\| `(\w+)` \| ([\d.]+) \| ([\d.]+) to ([\d.]+) \|",
+        guide.read_text(encoding="utf-8"),
+        re.M,
+    )
+    assert {n: (float(a), float(b), float(d)) for n, d, a, b in rows} == TUNING_RANGES
 
 
 # --- Wiring in server.main ------------------------------------------------

@@ -3,7 +3,7 @@
 Every module meets the hub by one lead with a JST-XH plug at the hub's end.
 The ESP32-CAM's leads push onto its own header pins; the Pi's onto its
 header's odd pins and into its power port. The table is data: the bill of
-materials prints it, the README quotes it, and the tests check it.
+materials prints it, modular-gun.md quotes it, and the tests check it.
 """
 
 from __future__ import annotations

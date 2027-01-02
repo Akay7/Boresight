@@ -674,12 +674,12 @@ def test_the_plug_bay_leaves_walls_to_the_capacitor_and_the_trigger():
     assert left.min_gap(hole, 5.0) >= 1.2
 
 
-def test_the_readme_gives_plugged_wires_enough_length():
+def test_the_guide_gives_plugged_wires_enough_length():
     from pathlib import Path
 
     from boresight_case.vendor import DUPONT_BEND, DUPONT_LEN, ESP32_HEADER_PLASTIC
 
-    text = (Path(__file__).parents[1] / "README.md").read_text()
+    text = (Path(__file__).parents[1] / "small-gun.md").read_text()
     assert "15 mm longer than its cut length" in " ".join(text.split())
     back = -ESP32_HEADER_PLASTIC - DUPONT_LEN - DUPONT_BEND / 2
     for wire in (w for w in gun().wires if w.name in ("trigger", "button A", "GND 1")):

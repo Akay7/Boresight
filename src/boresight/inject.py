@@ -191,8 +191,8 @@ class UinputCursorBackend:
             raise CursorBackendUnavailable(
                 "Could not open /dev/uinput. Check that the uinput kernel "
                 "module is loaded and this process has read/write access "
-                'to the device (see "/dev/uinput permission" under '
-                '"Running the server" in README.md for the udev rule).'
+                "to the device (the udev rule is in docs/pc-setup.md, "
+                '"Access to uinput").'
             ) from exc
 
         try:

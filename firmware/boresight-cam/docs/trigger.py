@@ -7,7 +7,7 @@ From the repository root:
 
 Two wires and the button, nothing else: the firmware turns on GPIO13's
 internal pull-up, so no resistor. The board is drawn by board.py, as in
-the flashing diagram; what to do with the wiring is in the READMEs.
+the flashing diagram; what to do with the wiring is in docs/esp32-cam.md.
 """
 
 from pathlib import Path

@@ -5,8 +5,9 @@ and physical trigger. It streams to the same server and frame socket as the
 phone client, in the same wire format, so nothing on the server changes
 depending on which device is aiming.
 
-See the main README's "The ESP32-CAM client" section for wiring, power and
-the full walkthrough. This file is the build reference.
+To build a gun with it, with the wiring and every step, see
+[Aim with an ESP32-CAM](../../docs/esp32-cam.md). This file is for changing
+and building the firmware.
 
 ## Layout
 
@@ -73,7 +74,7 @@ esptool warns that the options in it are deprecated, which is harmless.
 
 A board's Wi-Fi network, server address and port, and token are not
 build settings: they are set in
-[setup mode](../../README.md#setup-mode) and stored on the board, so no
+[setup mode](../../docs/esp32-cam.md#setup-mode) and stored on the board, so no
 board image carries them. `menuconfig` has the camera's defaults and ranges,
 the pins and TLS. The emulator is the exception: it has no Wi-Fi and
 cannot discover the server, so `sdkconfig.emulator` builds in the server
@@ -237,7 +238,7 @@ Serial:
 `BORESIGHT_FIRMWARE=<build or bundle>` picks another build. It writes the
 four parts in `flash_args` — never NVS, so stored settings survive —
 bundled by `website/flasher.py`. ESP Web Tools is not in the repository:
-the first site build fetches it with `tools/vendor-esp-web-tools.sh`, at a
+the first site build fetches it with `website/vendor-esp-web-tools.sh`, at a
 pinned version checked against its SHA-512, and keeps it in
 `website/vendor/` (ignored) after that.
 

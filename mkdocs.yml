@@ -1,11 +1,11 @@
-# The project site: the READMEs, rendered, with the ESP32-CAM flasher as
-# one of its pages. Published on GitHub Pages by .github/workflows/site.yml;
+# The project site: the guides in docs/ and the components' READMEs, with
+# the ESP32-CAM flasher as one of its pages. Published on GitHub Pages by .github/workflows/site.yml;
 # locally:
 #
 #   uv run --group docs mkdocs serve     # http://127.0.0.1:8000/
 #
-# The READMEs stay the only source. website/hooks.py assembles them into
-# website/docs/ (generated, ignored) before every build, rewriting their
+# Those documents stay the only source. website/hooks.py assembles them into
+# website/generated/ (ignored) before every build, rewriting their
 # repository links, and adds the flashing page with a firmware bundle.
 site_name: Boresight
 site_description: A light gun for any screen, aimed by a camera
@@ -14,7 +14,7 @@ repo_url: https://github.com/Akay7/Boresight
 repo_name: Akay7/Boresight
 edit_uri: ""
 
-docs_dir: website/docs
+docs_dir: website/generated
 site_dir: .site
 # localhost is a secure context: Web Serial, and so the flasher, works.
 dev_addr: 127.0.0.1:8000
@@ -42,12 +42,32 @@ markdown_extensions:
       permalink: true
   - pymdownx.superfences
 
+# With --strict, a link to a section that its page does not have fails the
+# build too, as one to a missing page does.
+validation:
+  anchors: warn
+
 nav:
-  - Boresight: index.md
-  - ESP32-CAM firmware: firmware.md
-  - Printable case: case.md
-  - Pi gun: pi-gun.md
-  - Flash the ESP32-CAM: flash/index.html
+  - Start:
+      - Boresight: index.md
+      - What works today: status.md
+  - Build a gun:
+      - Phone: phone.md
+      - ESP32-CAM: esp32-cam.md
+      - Flash the ESP32-CAM: flash/index.html
+      - Raspberry Pi: pi-gun.md
+      - Printed case: case.md
+      - Small printed gun: case-small-gun.md
+      - Modular printed gun: case-modular-gun.md
+  - Set up and play:
+      - Set up the PC: pc-setup.md
+      - Markers: markers.md
+      - Settings and calibration: settings.md
+  - Understand and change:
+      - How it works: how-it-works.md
+      - Protocol: protocol.md
+      - Development: development.md
+      - ESP32-CAM firmware: firmware.md
 
 hooks:
   - website/hooks.py
@@ -55,8 +75,11 @@ hooks:
 # Rebuild when a source changes, not only the generated pages.
 watch:
   - README.md
+  - docs
   - firmware/boresight-cam/README.md
   - hardware/case/README.md
+  - hardware/case/small-gun.md
+  - hardware/case/modular-gun.md
   - deploy/pi/README.md
   - website/flash
   - website/hooks.py

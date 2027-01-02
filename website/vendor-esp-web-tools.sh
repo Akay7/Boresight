@@ -3,8 +3,8 @@
 # Apache-2.0) for the firmware flashing page into website/vendor/, at a
 # pinned version checked against the npm registry's published SHA-512.
 #
-#   tools/vendor-esp-web-tools.sh            # the pinned version below
-#   tools/vendor-esp-web-tools.sh 10.5.2 sha512-...   # another, deliberately
+#   website/vendor-esp-web-tools.sh            # the pinned version below
+#   website/vendor-esp-web-tools.sh 10.5.2 sha512-...   # another, deliberately
 #
 # Not committed: the site build (website/hooks.py) runs this when the
 # folder is missing, so a checkout needs the network once and keeps the

@@ -241,8 +241,8 @@ loadMarkerSource();
 // --- Overlay margin ----------------------------------------------------
 
 // The on-screen overlay's panel-avoidance can under-detect a taskbar on
-// some multi-monitor setups (see README, "A monitor whose panel isn't
-// detected"); this is the manual correction for it. A stepper rather
+// some multi-monitor setups (see docs/markers.md, "Move them off a
+// taskbar"); this is the manual correction for it. A stepper rather
 // than a text field, like the buttons above -- the value is chosen by
 // looking at the display, not typed from something already known.
 

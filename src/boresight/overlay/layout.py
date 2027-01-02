@@ -17,7 +17,7 @@ from boresight.marker_map import Marker, MarkerMap
 
 # Tag edge as a fraction of screen width.
 #
-# Derived from README's "Sizing" table rather than taste. Decode needs
+# Derived from docs/markers.md, "Size and distance", not taste. Decode needs
 # ~3px per bit cell over a 6x6 grid, so ~20px across the tag in the
 # camera image. A camera framing the display typically has it filling
 # roughly 60% of frame width, so at 1280px across that is 20/(0.6*1280)

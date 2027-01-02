@@ -55,7 +55,8 @@ LABEL_BAND_MM = 5.0
 TAGS_PER_PAGE = 2
 PAGE_GAP_MM = 6.0
 
-# The range estimate shown next to each size. README's decode floor is
+# The range estimate shown next to each size. The decode floor in
+# docs/markers.md, "Size and distance", is
 # about 3px per cell, ~20px across a 6-cell tag; the camera is a typical
 # phone main camera streaming 1280 wide at ~70 deg horizontal. An upper
 # bound, not a promise: angle, motion blur and JPEG all take from it.
@@ -84,7 +85,8 @@ def marker_grid(marker_id: int) -> np.ndarray:
     """The dictionary's bit grid for `marker_id`, one pixel per cell.
 
     Includes the 1-cell black border on each side (e.g. 6x6 for
-    DICT_4X4_50's 4x4 payload), matching README's "Sizing" section. The
+    DICT_4X4_50's 4x4 payload), matching docs/markers.md, "Size and
+    distance". The
     white quiet zone the detector needs goes outside this grid.
     """
     dictionary = _dictionary()
