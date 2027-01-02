@@ -9,7 +9,7 @@ instructions, and says so plainly when it cannot.
 ## Requirements
 
 ### Requirement: Each gun has one build order
-Each gun SHALL have one ordered list of build steps. Every printed part, bought part and lead of a configuration SHALL be placed exactly once, and every soldered or plugged end SHALL be connected exactly once. The parts list and the README SHALL take their steps from that list.
+Each gun SHALL have one ordered list of build steps. Every printed part, bought part and lead of a configuration SHALL be placed exactly once, and every soldered or plugged end SHALL be connected exactly once. The parts list and the gun's guide SHALL take their steps from that list.
 
 #### Scenario: A part nobody places
 - **WHEN** a part is added to a gun and to no step
@@ -23,7 +23,7 @@ Each gun SHALL have one ordered list of build steps. Every printed part, bought 
 #### Scenario: The instructions follow the list
 - **WHEN** a step's text or order is changed
 - **THEN** the parts list changes with it, and the suite fails until the
-  README gives the same steps
+  gun's guide gives the same steps
 
 ### Requirement: Glue and tests come at the right time
 In a plan that glues, each glue SHALL come once, after the parts it holds are in, and the glue that closes the gun SHALL come last. Each test the plan needs SHALL be made after the joints it tests. A wire laid into the gun SHALL be there before its end is joined to a part in it.
@@ -120,7 +120,7 @@ gun; and a plug in the charging port of a gun that has one.
   it needs
 
 ### Requirement: Each gun has one netlist
-Each gun SHALL have one netlist naming every electrical connection. Each lead's ways, each header pin and each polarity in the parts list and the README SHALL come from it, and the voltage and current limits it uses SHALL each name their source.
+Each gun SHALL have one netlist naming every electrical connection. Each lead's ways, each header pin and each polarity in the parts list and the gun's guide SHALL come from it, and the voltage and current limits it uses SHALL each name their source.
 
 #### Scenario: A lead that disagrees
 - **WHEN** a lead's table gives a way a signal that the netlist does not
@@ -179,12 +179,16 @@ A fault that is not yet fixed SHALL be listed with what is wrong and which confi
 - **THEN** the suite fails until it is taken off the list
 
 ### Requirement: A gun with known faults says so
-Building a configuration with known faults SHALL print them, and its parts list SHALL open with a warning that names them. The README SHALL say which guns can be built today.
+Building a configuration with known faults SHALL print them, and its parts list SHALL open with a warning that names them. The case's README SHALL say at its start which guns can be built today, and the guide of a gun that cannot SHALL open with that warning.
 
 #### Scenario: Building a faulty configuration
 - **WHEN** a user builds a gun whose hub is listed as not fitting
 - **THEN** the files are written, the command prints the fault, and the
   parts list begins by saying not to build this gun yet and why
+
+#### Scenario: Opening the modular gun's guide
+- **WHEN** a reader opens the guide of a gun with known faults
+- **THEN** it begins by saying not to build that gun yet, and why
 
 ### Requirement: One command reports on a gun
 `boresight-case check` SHALL run every buildability check on one configuration, or on all of them, and SHALL list each problem with the step, the parts and the measurement. It SHALL exit with an error if any problem is not a known fault.
