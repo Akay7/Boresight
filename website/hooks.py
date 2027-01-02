@@ -12,6 +12,9 @@ page with its links rewritten:
 - anything else is left as written, and `mkdocs build --strict` fails on
   it, so a broken link is never published.
 
+GitHub and MkDocs also disagree on how far the text of a list item has to be
+indented, so the lists are indented again (`reindent_lists`).
+
 It also copies in the flashing page and ESP Web Tools -- fetched first
 by `website/vendor-esp-web-tools.sh`, at its pinned version and hash, if
 this checkout does not have it yet -- and puts a
@@ -58,6 +61,9 @@ PAGES = {
     "docs/how-it-works.md": "how-it-works.md",
     "docs/protocol.md": "protocol.md",
     "docs/development.md": "development.md",
+    "experiments/hand/README.md": "experiment-hand.md",
+    "experiments/balls/README.md": "experiment-balls.md",
+    "native/vulkan_overlay/README.md": "vulkan-overlay.md",
 }
 IMAGE_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"}
 DEFAULT_FIRMWARE = REPO / "firmware" / "boresight-cam" / "build"
@@ -67,6 +73,7 @@ VENDOR_SCRIPT = WEBSITE / "vendor-esp-web-tools.sh"
 # [text](target) and ![alt](target), with an optional "title".
 _LINK = re.compile(r"(!?\[[^\]]*\])\(\s*<?([^)\s>]+)>?(\s+\"[^\"]*\")?\s*\)")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+_ITEM = re.compile(r"([-*+]|(\d+)[.)]) +(?=\S)")
 
 sys.path.insert(0, str(WEBSITE))
 import flasher  # noqa: E402 - a sibling script, not a package
@@ -102,6 +109,51 @@ def rewrite_target(target: str, source: str, docs: Path) -> str:
     return target
 
 
+def reindent_lists(text: str) -> str:
+    """The document's text with what belongs to a list item indented by four
+    spaces a level, as MkDocs needs. On GitHub it is enough to be as far in
+    as the item's own text, so a step's second paragraph, three spaces in,
+    would end the list on the site and start its numbering again."""
+    lines: list[str] = []
+    starts: list[int] = []  # where the text of each open item begins
+    loose: list[bool] = []  # whether that item has had an empty line yet
+    in_fence = False
+    after_blank = True
+    for line in text.splitlines(keepends=True):
+        content = line.lstrip(" ")
+        if not content.strip():
+            lines.append(line)
+            loose = [True] * len(loose)
+            after_blank = True
+            continue
+        indent = len(line) - len(content)
+        fence = bool(_FENCE.match(line))
+        item = None if in_fence else _ITEM.match(content)
+        if item and not (after_blank or starts) and item[2] not in (None, "1"):
+            item = None  # a number that a wrapped line happens to begin with
+        # Any other line goes on with the paragraph or the code above it.
+        ended = None
+        if not in_fence and (after_blank or item or fence):
+            while starts and indent < starts[-1]:
+                starts.pop()
+                ended = loose.pop()
+        deeper = max(indent - (starts[-1] if starts else 0), 0)
+        margin = " " * (4 * len(starts))
+        if item and deeper < 4:
+            # MkDocs misses a list right below a paragraph.
+            below_text = ended if ended is not None else not starts or loose[-1]
+            if below_text and not after_blank:
+                lines.append("\n")
+            lines.append(margin + content)
+            starts.append(indent + item.end())
+            loose.append(False)
+        else:
+            lines.append(margin + " " * deeper + content)
+        in_fence ^= fence
+        after_blank = False
+    return "".join(lines)
+
+
 def rewrite_page(text: str, source: str, docs: Path) -> str:
     """The document's text with its links rewritten, leaving code alone."""
     lines = []
@@ -118,7 +170,7 @@ def rewrite_page(text: str, source: str, docs: Path) -> str:
                 line,
             )
         lines.append(line)
-    return "".join(lines)
+    return reindent_lists("".join(lines))
 
 
 def copy_tree(source: Path, target: Path) -> None:
